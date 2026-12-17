@@ -1,0 +1,465 @@
+/* Re:Zone – upravy textu primo na webu (jen pro moderatory prihlasene v editoru). */
+(function () {
+  function load(k) { try { return sessionStorage.getItem(k) || localStorage.getItem(k); } catch (e) { return null; } }
+  var S = { token: load('rzed_token'), repo: load('rzed_site') || 're-zone/re-zone.github.io', branch: load('rzed_branch') || 'main' };
+  if (!S.token) return;
+  var PATH = 'index.html';
+
+  var INLINE = { a: 1, b: 1, strong: 1, em: 1, i: 1, code: 1, kbd: 1, span: 1, small: 1, br: 1, sup: 1, sub: 1, mark: 1, u: 1, abbr: 1, img: 1, s: 1, wbr: 1, q: 1, cite: 1, 'var': 1, time: 1 };
+  var SKIP = { script: 1, style: 1, svg: 1, noscript: 1, template: 1, iframe: 1, video: 1, canvas: 1, textarea: 1, select: 1 };
+  var VOID = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1, input: 1, link: 1, meta: 1, source: 1, track: 1, wbr: 1 };
+  var RAW = { script: 1, style: 1, textarea: 1, title: 1 };
+  var KEEP = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', A: 'a', CODE: 'code', KBD: 'kbd', SPAN: 'span', BR: 'br', SMALL: 'small' };
+  var LETTERS = /[A-Za-z\u00C0-\u017E]{2}/;
+
+  function norm(s) { return String(s).replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var tpl = document.createElement('template');
+  function htmlText(h) { tpl.innerHTML = h; return norm(tpl.content.textContent); }
+
+  // ---------- GitHub ----------
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + S.token, 'X-GitHub-Api-Version': '2022-11-28' }, opts.headers || {});
+    return fetch('https://api.github.com' + path, opts).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+        if (!r.ok) { var err = new Error((j && j.message) || ('HTTP ' + r.status)); err.status = r.status; throw err; }
+        return j;
+      });
+    });
+  }
+  function getBig(path) {
+    var R = '/repos/' + S.repo, sha;
+    return api(R + '/contents/' + path + '?ref=' + encodeURIComponent(S.branch) + '&t=' + Date.now(), { headers: { 'Accept': 'application/vnd.github.object' } })
+      .then(function (j) {
+        sha = j.sha;
+        return fetch('https://api.github.com' + R + '/git/blobs/' + j.sha, { headers: { 'Accept': 'application/vnd.github.raw', 'Authorization': 'Bearer ' + S.token, 'X-GitHub-Api-Version': '2022-11-28' } });
+      })
+      .then(function (r) { if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.text(); })
+      .then(function (t) { return { sha: sha, text: t }; });
+  }
+  function shaOf(path) {
+    return api('/repos/' + S.repo + '/contents/' + path + '?ref=' + encodeURIComponent(S.branch) + '&t=' + Date.now(), { headers: { 'Accept': 'application/vnd.github.object' } })
+      .then(function (j) { return j.sha; });
+  }
+  function commit(files, message) {
+    var R = '/repos/' + S.repo, head;
+    return api(R + '/git/ref/heads/' + encodeURIComponent(S.branch))
+      .then(function (ref) { head = ref.object.sha; return api(R + '/git/commits/' + head); })
+      .then(function (c) {
+        return Promise.all(files.map(function (f) {
+          return api(R + '/git/blobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: f.text, encoding: 'utf-8' }) })
+            .then(function (b) { return { path: f.path, mode: '100644', type: 'blob', sha: b.sha }; });
+        })).then(function (tree) {
+          return api(R + '/git/trees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base_tree: c.tree.sha, tree: tree }) });
+        });
+      })
+      .then(function (t) { return api(R + '/git/commits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: message, tree: t.sha, parents: [head] }) }); })
+      .then(function (c) { return api(R + '/git/refs/heads/' + encodeURIComponent(S.branch), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sha: c.sha }) }); });
+  }
+  function friendly(e) {
+    if (e.status === 401) return 'Přihlášení v editoru vypršelo. Otevři editor a přihlas se znovu.';
+    if (e.status === 403) return 'GitHub odmítl zápis (token nemá právo zapisovat, nebo je překročen limit dotazů).';
+    if (e.status === 404) return 'Repozitář nebo soubor nebyl nalezen.';
+    if (e.status === 409 || e.status === 422) return 'Web mezitím změnil někdo jiný. Obnov stránku a uprav to znovu.';
+    return (e && e.message) || String(e);
+  }
+
+  // ---------- skener zdroje (stejne jako editor: presne pozice ve zdroji) ----------
+  function scan(src) {
+    var root = { tag: '#root', kids: [], leaf: true, parent: null, attrs: '' };
+    var top = root, i = 0, n = src.length, lower = null;
+    function text(s, e) { if (e > s) top.kids.push({ t: 1, s: s, e: e }); }
+    function nonInline(node) { for (var a = node; a && a.leaf; a = a.parent) a.leaf = false; }
+    while (i < n) {
+      var lt = src.indexOf('<', i);
+      if (lt < 0) { text(i, n); break; }
+      text(i, lt);
+      if (src.substr(lt, 4) === '<!--') { var ce = src.indexOf('-->', lt + 4); i = ce < 0 ? n : ce + 3; continue; }
+      var c1 = src.charAt(lt + 1);
+      if (c1 === '!' || c1 === '?') { var g = src.indexOf('>', lt); i = g < 0 ? n : g + 1; continue; }
+      if (c1 === '/') {
+        var m = /^<\/([a-zA-Z][a-zA-Z0-9-]*)\s*>/.exec(src.substr(lt, 80));
+        if (!m) { text(lt, lt + 1); i = lt + 1; continue; }
+        var name = m[1].toLowerCase(), j;
+        for (j = top; j && j.tag !== name; j = j.parent) { /* hledam */ }
+        if (j && j !== root) {
+          while (top !== j) { top.ce = lt; top.oe = lt; top = top.parent; }
+          j.ce = lt; j.oe = lt + m[0].length; top = j.parent;
+        }
+        i = lt + m[0].length; continue;
+      }
+      var mt = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(src.substr(lt, 64));
+      if (!mt) { text(lt, lt + 1); i = lt + 1; continue; }
+      var k = lt + mt[0].length, q = null;
+      for (; k < n; k++) { var ch = src.charAt(k); if (q) { if (ch === q) q = null; } else if (ch === '"' || ch === "'") q = ch; else if (ch === '>') break; }
+      var tag = mt[1].toLowerCase();
+      var node = { tag: tag, os: lt, cs: k + 1, kids: [], leaf: true, parent: top, attrs: src.slice(lt + mt[0].length, k) };
+      top.kids.push(node);
+      if (!INLINE[tag] || tag === 'img') nonInline(top);
+      if (VOID[tag] || src.charAt(k - 1) === '/') { node.ce = node.oe = k + 1; i = k + 1; continue; }
+      if (RAW[tag]) {
+        lower = lower || src.toLowerCase();
+        var endIdx = lower.indexOf('</' + tag, k + 1);
+        if (endIdx < 0) endIdx = n;
+        var gt = src.indexOf('>', endIdx);
+        node.ce = endIdx; node.oe = gt < 0 ? n : gt + 1; i = node.oe; continue;
+      }
+      top = node; i = k + 1;
+    }
+    while (top !== root) { top.ce = top.oe = n; top = top.parent; }
+    return root;
+  }
+  function attr(attrs, name) {
+    var m = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*("([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i').exec(attrs || '');
+    return m ? (m[2] != null ? m[2] : m[3] != null ? m[3] : m[4]) : null;
+  }
+  // listove prvky sekce ve zdroji
+  function srcUnits(src, root, id) {
+    var sec = null;
+    (function find(nd) { if (sec) return; if (nd.tag === 'section' && attr(nd.attrs, 'id') === id) { sec = nd; return; } (nd.kids || []).forEach(function (c) { if (!c.t) find(c); }); })(root);
+    var out = [];
+    (function walk(nd) {
+      nd.kids.forEach(function (c) {
+        if (c.t || SKIP[c.tag]) return;
+        if (INLINE[c.tag] && !c.leaf) { walk(c); return; }
+        if (c.leaf && c.tag !== 'br' && c.tag !== 'img') {
+          var inner = src.slice(c.cs, c.ce);
+          if (LETTERS.test(inner.replace(/<[^>]*>/g, ''))) out.push({ tag: c.tag, s: c.cs, e: c.ce, os: c.os, oe: c.oe, node: c, text: htmlText(inner) });
+        } else walk(c);
+      });
+    })(sec || { kids: [] });
+    return { sec: sec, units: out };
+  }
+  // stejne prvky na strance
+  function leafish(el) {
+    var all = el.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i++) { var n = all[i].tagName.toLowerCase(); if (!INLINE[n] || n === 'img') return false; }
+    return true;
+  }
+  function domUnits(sec) {
+    var out = [];
+    (function walk(el) {
+      for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+        var t = c.tagName.toLowerCase();
+        if (SKIP[t] || c.hasAttribute('data-rzed')) continue;
+        if (t !== 'br' && t !== 'img' && leafish(c)) { if (LETTERS.test(c.textContent)) out.push(c); }
+        else walk(c);
+      }
+    })(sec);
+    return out;
+  }
+
+  // ---------- cisteni HTML z contenteditable ----------
+  function clean(el) {
+    var box = document.createElement('div');
+    box.innerHTML = el.innerHTML;
+    (function fix(n) {
+      var kids = [].slice.call(n.childNodes);
+      kids.forEach(function (c) {
+        if (c.nodeType === 3) { c.data = c.data.replace(/\u00a0/g, ' '); return; }
+        if (c.nodeType !== 1) { c.remove(); return; }
+        fix(c);
+        var t = KEEP[c.tagName];
+        if (!t || (t === 'span' && !c.className)) {
+          while (c.firstChild) n.insertBefore(c.firstChild, c);
+          c.remove();
+          return;
+        }
+        var repl = c;
+        if (c.tagName.toLowerCase() !== t) { repl = document.createElement(t); while (c.firstChild) repl.appendChild(c.firstChild); n.replaceChild(repl, c); }
+        [].slice.call(c.attributes).forEach(function (a) {
+          var ok = (t === 'a' && /^(href|target|rel|class|download)$/.test(a.name)) || (a.name === 'class' && t !== 'b' && t !== 'i');
+          if (repl !== c) { if (ok) repl.setAttribute(a.name, a.value); } else if (!ok) c.removeAttribute(a.name);
+        });
+        if (t === 'a' && /^https?:/i.test(repl.getAttribute('href') || '') && !repl.getAttribute('target')) { repl.setAttribute('target', '_blank'); repl.setAttribute('rel', 'noopener'); }
+      });
+    })(box);
+    var h = box.innerHTML.replace(/\s+/g, ' ').replace(/(<br>\s*)+$/, '').trim();
+    return h;
+  }
+
+  // ---------- UI ----------
+  var css = document.createElement('style');
+  css.textContent =
+    '.rzed-pen{position:absolute;right:0;top:4px;font:600 13px/1 var(--mono,monospace);background:#2a2418;color:var(--amber,#e0a43a);border:1px solid #5a4a26;border-radius:4px;padding:6px 10px;cursor:pointer;text-transform:none;letter-spacing:0}' +
+    '.rzed-pen:hover{background:#3a3020}' +
+    'section.rzed-host{position:relative}' +
+    'section.rzed-on [data-rzu]{outline:1px dashed #5a4a26;outline-offset:3px;border-radius:2px;cursor:text}' +
+    'section.rzed-on [data-rzu]:focus{outline:2px solid var(--amber,#e0a43a);background:#1f1b12}' +
+    'section.rzed-on [data-rzu].rzed-ch{outline-color:var(--green,#7fb069)}' +
+    'section.rzed-on [data-rzu].rzed-del{opacity:.35;text-decoration:line-through}' +
+    'section.rzed-on .rzed-delblk{opacity:.35}' +
+    '.rzed-bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 32px);background:#101314;border:1px solid var(--amber,#e0a43a);border-radius:8px;padding:8px 10px;box-shadow:0 8px 30px #000a}' +
+    '.rzed-bar button{font:600 14px/1 var(--body,sans-serif);background:#232829;color:#d9dcd6;border:1px solid #2f3539;border-radius:5px;padding:8px 11px;cursor:pointer}' +
+    '.rzed-bar button:hover{border-color:var(--amber,#e0a43a)}' +
+    '.rzed-bar button.pri{background:var(--amber,#e0a43a);color:#1a1a1a;border-color:var(--amber,#e0a43a)}' +
+    '.rzed-bar .msg{font-size:13px;color:#9aa29c;margin:0 4px}' +
+    '.rzed-bar .sep{width:1px;height:24px;background:#2f3539}' +
+    '.rzed-dlg{position:fixed;inset:0;z-index:10000;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}' +
+    '.rzed-dlg>div{background:#1d2124;border:1px solid #2f3539;border-radius:8px;max-width:820px;width:100%;max-height:86vh;overflow:auto;padding:18px 20px}' +
+    '.rzed-dlg h3{margin:0 0 8px}.rzed-dlg .it{border-top:1px solid #2f3539;padding:10px 0}.rzed-dlg .cz{font-size:15px;margin-bottom:6px}' +
+    '.rzed-dlg textarea,.rzed-dlg input{width:100%;background:#15181a;color:#d9dcd6;border:1px solid #2f3539;border-radius:4px;padding:8px;font:14px/1.4 var(--body,sans-serif)}' +
+    '.rzed-dlg .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}' +
+    '.rzed-dlg .row button{font:600 14px/1 var(--body,sans-serif);background:#232829;color:#d9dcd6;border:1px solid #2f3539;border-radius:5px;padding:9px 14px;cursor:pointer}' +
+    '.rzed-dlg .row button.pri{background:var(--amber,#e0a43a);color:#1a1a1a}' +
+    '.rzed-tag{font:600 11px/1 var(--mono,monospace);color:#9aa29c;text-transform:uppercase;letter-spacing:.08em}';
+  document.head.appendChild(css);
+
+  var ED = null; // { sec, id, src, sha, pairs: [{el, u}], added: [{el, after}], del }
+
+  function btn(label, cls, fn, title) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; if (cls) b.className = cls; if (title) b.title = title;
+    b.setAttribute('data-rzed', '1');
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('click', fn);
+    return b;
+  }
+  function dialog(html, buttons) {
+    return new Promise(function (res) {
+      var d = document.createElement('div'); d.className = 'rzed-dlg'; d.setAttribute('data-rzed', '1');
+      var box = document.createElement('div'); box.innerHTML = html; d.appendChild(box);
+      var row = document.createElement('div'); row.className = 'row';
+      buttons.forEach(function (b) {
+        var x = document.createElement('button'); x.textContent = b.label; if (b.pri) x.className = 'pri';
+        x.onclick = function () { var v = typeof b.value === 'function' ? b.value(box) : b.value; d.remove(); res(v); };
+        row.appendChild(x);
+      });
+      box.appendChild(row);
+      document.body.appendChild(d);
+    });
+  }
+
+  function addPens() {
+    document.querySelectorAll('main section[id]').forEach(function (sec) {
+      var h = sec.querySelector('h2');
+      if (!h || sec.querySelector(':scope > .rzed-pen')) return;
+      sec.classList.add('rzed-host');
+      var b = btn('✎ Upravit', 'rzed-pen', function () { start(sec); }, 'Upravit text této kapitoly přímo na webu');
+      sec.insertBefore(b, sec.firstChild);
+    });
+  }
+
+  function start(sec) {
+    if (ED) { alert('Nejdřív ulož nebo zruš rozdělanou úpravu.'); return; }
+    var id = sec.id;
+    var bar = showBar('Načítám text z GitHubu…');
+    getBig(PATH).then(function (f) {
+      var src = f.text, found = srcUnits(src, scan(src), id);
+      if (!found.sec) throw new Error('Kapitola #' + id + ' ve zdroji webu není.');
+      var dom = domUnits(sec), pairs = [], di = 0;
+      found.units.forEach(function (u) {
+        for (var k = di; k < dom.length; k++) {
+          if (dom[k].tagName.toLowerCase() === u.tag && norm(dom[k].textContent) === u.text) { pairs.push({ el: dom[k], u: u, orig: dom[k].innerHTML }); di = k + 1; return; }
+        }
+      });
+      ED = { sec: sec, id: id, src: src, sha: f.sha, pairs: pairs, added: [], bar: bar };
+      sec.classList.add('rzed-on');
+      sec.querySelectorAll('details').forEach(function (d) { d.open = true; });
+      pairs.forEach(function (p) {
+        p.el.setAttribute('data-rzu', '1');
+        p.el.contentEditable = 'true';
+        p.el.spellcheck = true;
+        p.el.addEventListener('input', onInput);
+        p.el.addEventListener('keydown', onKey);
+        p.el.addEventListener('paste', onPaste);
+      });
+      fillBar();
+    }).catch(function (e) { bar.remove(); alert('Úprava nejde spustit: ' + friendly(e)); });
+  }
+  function showBar(msg) {
+    var bar = document.createElement('div'); bar.className = 'rzed-bar'; bar.setAttribute('data-rzed', '1');
+    var m = document.createElement('span'); m.className = 'msg'; m.textContent = msg; bar.appendChild(m);
+    document.body.appendChild(bar);
+    return bar;
+  }
+  function fillBar() {
+    var bar = ED.bar; bar.innerHTML = '';
+    var cmd = function (c, v) { return function () { document.execCommand(c, false, v); markAll(); }; };
+    bar.appendChild(btn('B', '', cmd('bold'), 'Tučně (Ctrl+B)'));
+    bar.appendChild(btn('I', '', cmd('italic'), 'Kurzíva (Ctrl+I)'));
+    bar.appendChild(btn('Odkaz', '', function () { var u = prompt('Adresa odkazu (https://… nebo #kapitola):'); if (u) { document.execCommand('createLink', false, u); markAll(); } }));
+    bar.appendChild(btn('Bez formátu', '', cmd('removeFormat'), 'Zruší tučné a kurzívu ve výběru'));
+    var s1 = document.createElement('span'); s1.className = 'sep'; bar.appendChild(s1);
+    bar.appendChild(btn('+ Pod tím', '', function () { var el = current(); if (el) addAfter(el); }, 'Přidá nový odstavec / bod pod ten, ve kterém je kurzor (nebo Enter)'));
+    bar.appendChild(btn('Smazat', '', function () { var el = current(); if (el) toggleDel(el); }, 'Smaže odstavec / bod, ve kterém je kurzor (znovu = vrátit)'));
+    var s2 = document.createElement('span'); s2.className = 'sep'; bar.appendChild(s2);
+    var m = document.createElement('span'); m.className = 'msg'; m.id = 'rzedMsg';
+    m.textContent = ED.pairs.length + ' textů k úpravě · čárkované rámečky';
+    bar.appendChild(m);
+    bar.appendChild(btn('Zrušit', '', cancel));
+    bar.appendChild(btn('Uložit na GitHub', 'pri', save));
+  }
+  var lastEl = null;
+  function current() {
+    var s = window.getSelection(), n = s && s.anchorNode;
+    while (n && !(n.nodeType === 1 && n.hasAttribute && n.hasAttribute('data-rzu'))) n = n.parentNode;
+    return n || lastEl;
+  }
+  document.addEventListener('selectionchange', function () { if (!ED) return; var s = window.getSelection(), n = s && s.anchorNode; while (n && !(n.nodeType === 1 && n.hasAttribute && n.hasAttribute('data-rzu'))) n = n.parentNode; if (n) lastEl = n; });
+  function pairOf(el) { for (var i = 0; i < ED.pairs.length; i++) if (ED.pairs[i].el === el) return ED.pairs[i]; return null; }
+  function markAll() { ED.pairs.forEach(function (p) { p.el.classList.toggle('rzed-ch', clean(p.el) !== clean({ innerHTML: p.orig })); }); count(); }
+  function onInput() { markAll(); }
+  function count() {
+    var n = ED.pairs.filter(function (p) { return p.el.classList.contains('rzed-ch') || p.el.classList.contains('rzed-del'); }).length + ED.added.length;
+    var m = document.getElementById('rzedMsg');
+    if (m) m.textContent = n ? n + ' změn' : ED.pairs.length + ' textů k úpravě · čárkované rámečky';
+  }
+  function onKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      var el = e.currentTarget;
+      if (/^(p|li|dd|h3|h4)$/i.test(el.tagName)) addAfter(el);
+    } else if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault(); document.execCommand('insertLineBreak');
+    }
+  }
+  function onPaste(e) {
+    e.preventDefault();
+    var t = (e.clipboardData || window.clipboardData).getData('text/plain');
+    document.execCommand('insertText', false, t.replace(/\s*\n\s*/g, ' '));
+  }
+  // novy prvek stejneho druhu pod tento (u nadpisu odstavec)
+  function addAfter(el) {
+    var tag = /^h[2-4]$/i.test(el.tagName) ? 'p' : el.tagName.toLowerCase();
+    var n = document.createElement(tag);
+    n.setAttribute('data-rzu', '1'); n.contentEditable = 'true'; n.innerHTML = '<br>';
+    var anchor = el;
+    // dalsi nove prvky za stejnym puvodnim zustanou v poradi
+    while (anchor.nextElementSibling && anchor.nextElementSibling.getAttribute('data-rznew') === '1') anchor = anchor.nextElementSibling;
+    anchor.parentNode.insertBefore(n, anchor.nextSibling);
+    n.setAttribute('data-rznew', '1');
+    var base = el.getAttribute('data-rznew') === '1' ? ED.added.filter(function (a) { return a.el === el; })[0].after : pairOf(el);
+    ED.added.push({ el: n, after: base, tag: tag });
+    n.addEventListener('input', onInput); n.addEventListener('keydown', onKey); n.addEventListener('paste', onPaste);
+    n.focus();
+    count();
+  }
+  function toggleDel(el) {
+    if (el.getAttribute('data-rznew') === '1') { ED.added = ED.added.filter(function (a) { return a.el !== el; }); el.remove(); count(); return; }
+    el.classList.toggle('rzed-del');
+    var blk = domDelTarget(el); if (blk !== el) blk.classList.toggle('rzed-delblk', el.classList.contains('rzed-del'));
+    count();
+  }
+  function stop() {
+    ED.pairs.forEach(function (p) {
+      p.el.removeAttribute('contenteditable'); p.el.removeAttribute('data-rzu');
+      p.el.classList.remove('rzed-ch', 'rzed-del');
+      var blk = domDelTarget(p.el); if (blk !== p.el) blk.classList.remove('rzed-delblk');
+      p.el.removeEventListener('input', onInput); p.el.removeEventListener('keydown', onKey); p.el.removeEventListener('paste', onPaste);
+    });
+    ED.added.forEach(function (a) { a.el.remove(); });
+    ED.sec.classList.remove('rzed-on');
+    ED.bar.remove();
+    ED = null;
+  }
+  function cancel() {
+    var dirty = ED.added.length || ED.pairs.some(function (p) { return p.el.classList.contains('rzed-ch') || p.el.classList.contains('rzed-del'); });
+    if (dirty && !confirm('Zahodit změny v této kapitole?')) return;
+    ED.pairs.forEach(function (p) { p.el.innerHTML = p.orig; });
+    stop();
+  }
+  function indentOf(src, pos) {
+    var ls = src.lastIndexOf('\n', pos - 1) + 1, ind = '';
+    for (var i = ls; i < pos && (src.charAt(i) === ' ' || src.charAt(i) === '\t'); i++) ind += src.charAt(i);
+    return ind;
+  }
+  function lineRange(src, a, b) {
+    var s = a, e = b, n = src.length;
+    while (s > 0 && (src.charAt(s - 1) === ' ' || src.charAt(s - 1) === '\t')) s--;
+    if (s === 0 || src.charAt(s - 1) === '\n') {
+      while (e < n && (src.charAt(e) === ' ' || src.charAt(e) === '\t')) e++;
+      if (src.charAt(e) === '\r') e++;
+      if (src.charAt(e) === '\n') return [s, e + 1];
+    }
+    return [a, b];
+  }
+  // co se smaze: nadpis rozbalovaciho bloku -> cely blok, bunka -> cely radek tabulky
+  function delTarget(u) {
+    var nd = u.node, t = nd;
+    if (nd && nd.tag === 'summary' && nd.parent && nd.parent.tag === 'details') t = nd.parent;
+    else if (nd && (nd.tag === 'td' || nd.tag === 'th')) { for (var a = nd.parent; a; a = a.parent) if (a.tag === 'tr') { t = a; break; } }
+    return t ? lineRange(ED.src, t.os, t.oe) : lineRange(ED.src, u.os, u.oe);
+  }
+  function domDelTarget(el) {
+    var t = el.tagName.toLowerCase();
+    if (t === 'summary' && el.parentElement && el.parentElement.tagName === 'DETAILS') return el.parentElement;
+    if ((t === 'td' || t === 'th') && el.closest('tr')) return el.closest('tr');
+    return el;
+  }
+  // prazdne seznamy a rozbalovaci bloky po smazani vsech polozek pryc
+  function tidy(html, id) {
+    var a = html.indexOf('<section id="' + id + '"');
+    if (a < 0) return html;
+    var b = html.indexOf('</section>', a);
+    if (b < 0) return html;
+    var part = html.slice(a, b), prev = null;
+    var res = [
+      /\n?[ \t]*<(ul|ol)\b[^>]*>\s*<\/\1>/g,
+      /\n?[ \t]*<div class="(?:more-in|qa-list|qa-a)">\s*<\/div>/g,
+      /\n?[ \t]*<details\b[^>]*>\s*(?:<summary>(?:(?!<\/?summary)[\s\S])*<\/summary>)?\s*<\/details>/g,
+      /\n?[ \t]*<details\b[^>]*>(?:(?!<summary)[\s\S])*?<\/details>/g
+    ];
+    while (part !== prev) { prev = part; res.forEach(function (re) { part = part.replace(re, ''); }); }
+    return html.slice(0, a) + part + html.slice(b);
+  }
+  function save() {
+    var ops = [], tr = [];
+    ED.pairs.forEach(function (p) {
+      if (p.el.classList.contains('rzed-del')) { var r = delTarget(p.u); ops.push({ a: r[0], b: r[1], t: '' }); tr.push({ old: p.u.text, gone: true }); return; }
+      var h = clean(p.el);
+      if (h === clean({ innerHTML: p.orig })) return;
+      if (!htmlText(h)) { var r2 = delTarget(p.u); ops.push({ a: r2[0], b: r2[1], t: '' }); tr.push({ old: p.u.text, gone: true }); return; }
+      ops.push({ a: p.u.s, b: p.u.e, t: h });
+      tr.push({ old: p.u.text, cz: h, text: htmlText(h) });
+    });
+    // nove prvky: za puvodni prvek (u nadpisu za nej), ve stejnem poradi
+    var groups = {};
+    ED.added.forEach(function (a) {
+      var h = clean(a.el);
+      if (!htmlText(h) || !a.after) return;
+      var at = a.after.u.oe, k = String(at);
+      (groups[k] = groups[k] || { at: at, ind: indentOf(ED.src, a.after.u.os), items: [] }).items.push('<' + a.tag + '>' + h + '</' + a.tag + '>');
+      tr.push({ cz: h, text: htmlText(h) });
+    });
+    Object.keys(groups).forEach(function (k) { var g = groups[k]; ops.push({ a: g.at, b: g.at, t: g.items.map(function (x) { return '\n' + g.ind + x; }).join('') }); });
+    if (!ops.length) { alert('Nic se nezměnilo.'); return; }
+    // dialog: shrnuti zmen
+    var items = tr.filter(function (x) { return !x.gone; });
+    var html = '<h3>Uložit změny na web</h3><p class="rzed-tag">Kapitola #' + esc(ED.id) + ' · ' + ops.length + ' změn</p>' +
+      items.map(function (x) { return '<div class="it"><div class="cz">' + x.cz + '</div></div>'; }).join('') +
+      '<div class="it"><input id="rzedCm" placeholder="Popis změny (nepovinné)"></div>';
+    dialog(html, [{ label: 'Zpět', value: null }, { label: 'Uložit', pri: true, value: function (box) {
+      return { msg: (box.querySelector('#rzedCm').value || '').trim() };
+    } }]).then(function (r) {
+      if (!r) return;
+      ops.sort(function (x, y) { return x.a - y.a || (y.b - y.a) - (x.b - x.a); });
+      var parts = [], pos = 0;
+      ops.forEach(function (o) { if (o.a < pos) return; parts.push(ED.src.slice(pos, o.a), o.t); pos = o.b; });
+      parts.push(ED.src.slice(pos));
+      var files = [{ path: PATH, text: tidy(parts.join(''), ED.id) }];
+      var m = document.getElementById('rzedMsg'); if (m) m.textContent = 'Ukládám…';
+      return shaOf(PATH).then(function (sha) {
+        if (sha !== ED.sha) { var e = new Error('x'); e.status = 409; throw e; }
+        return api('/user').then(function (u) { return u.login; }, function () { return 'web'; }).then(function (who) {
+          return commit(files, (r.msg || 'Web: úprava kapitoly ' + ED.id) + ' (web, ' + who + ')');
+        });
+      }).then(function () {
+        ED.pairs.forEach(function (p) { if (p.el.classList.contains('rzed-del') || !htmlText(clean(p.el))) { var t = domDelTarget(p.el); if (t.isConnected) t.remove(); } });
+        ED.added.forEach(function (a) { a.el.removeAttribute('contenteditable'); a.el.removeAttribute('data-rzu'); a.el.removeAttribute('data-rznew'); });
+        ED.added = [];
+        ED.pairs = ED.pairs.filter(function (p) { return p.el.isConnected; });
+        stop();
+        dialog('<h3>Uloženo</h3><p>Změny jsou na GitHubu. Web se pro ostatní obnoví za pár minut.</p>', [{ label: 'OK', pri: true, value: true }]);
+      });
+    }).catch(function (e) { var m = document.getElementById('rzedMsg'); if (m) m.textContent = ''; alert('Uložení selhalo: ' + friendly(e)); });
+  }
+
+  // odkazy v upravovanem textu se behem upravy neotviraji
+  document.addEventListener('click', function (e) {
+    if (ED && e.target.closest && e.target.closest('[data-rzu] a')) e.preventDefault();
+  }, true);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addPens); else addPens();
+})();
