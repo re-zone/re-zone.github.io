@@ -189,6 +189,21 @@ details.adv > .in { padding: 0 14px 14px; }
 .wx-prev kbd, .wx-prev code { font: 13px var(--mono); background: #1a1a1a; border: 1px solid #333; padding: 0 4px; }
 .wx-u .msg.err:empty { display: none; }
 @media (max-width: 900px) { .wx-tx { grid-template-columns: 1fr; } .wx-side { position: static; } }
+
+.news-prev .clfig { margin: 14px auto; text-align: center; }
+.news-prev .clfig img, .news-prev .clfig video { max-width: 100%; height: auto; display: block; margin: 0 auto; border: 1px solid var(--line); }
+.news-prev .clfig figcaption { color: #8a8a8a; font-size: 13px; margin-top: 4px; }
+.news-prev .clfig.maly { width: 55%; }
+.news-prev .clfig.vlevo { float: left; width: 45%; margin: 4px 16px 10px 0; }
+.news-prev .clfig.vpravo { float: right; width: 45%; margin: 4px 0 10px 16px; }
+.news-prev .clvid { position: relative; aspect-ratio: 16 / 9; }
+.news-prev .clvid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.news-prev .clhr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; clear: both; }
+.news-prev::after { content: ""; display: block; clear: both; }
+.mdbar { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 4px; }
+.mdbar button { padding: 4px 9px; font-size: 13px; }
+.mdrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mdrow label.f { margin: 0; }
 </style>
 </head>
 <body>
@@ -226,7 +241,8 @@ details.adv > .in { padding: 0 14px 14px; }
     <div class="eb">// Jen pro tým Re:Zone</div>
     <h2>Přihlášení</h2>
     <p class="lead">Editor mění soubory, ze kterých launcher hráčům čte novinky, volitelné mody, patche a odkazy ke stažení. Uložení = commit na GitHub, hráči změnu uvidí při další kontrole aktualizací.</p>
-    <label class="f"><span>GitHub token</span><input type="password" id="token" class="mono" autocomplete="off" placeholder="github_pat_…"></label>
+    <label class="f"><span>GitHub token</span><input type="password" id="token" class="mono" autocomplete="off" placeholder="ghp_… nebo github_pat_…"></label>
+    <label class="f"><span>Token pro web <span class="hint">(jen když máš dva fine-grained tokeny, jinak nech prázdné)</span></span><input type="password" id="siteToken" class="mono" autocomplete="off" placeholder="github_pat_… pro re-zone"></label>
     <div class="row">
       <label class="f"><span>Repozitář launcheru</span><input type="text" id="repo" class="mono" value="AlzHighMr/ReZone"></label>
       <label class="f"><span>Repozitář webu</span><input type="text" id="siteRepo" class="mono" value="re-zone/re-zone.github.io"></label>
@@ -236,11 +252,15 @@ details.adv > .in { padding: 0 14px 14px; }
     <div class="bar"><button class="btn pri" id="loginBtn">Přihlásit</button><span class="msg" id="loginMsg"></span></div>
     <h3>Jak získat token</h3>
     <ol class="steps">
-      <li>Musíš mít na GitHubu přístup k repozitáři (správce tě přidá v <b>Settings › Collaborators</b>).</li>
-      <li>Otevři <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub › Fine-grained token</a>.</li>
-      <li>Repository access: <b>Only select repositories</b> → vyber oba repozitáře: launcher (<b>AlzHighMr/ReZone</b>) i web (<b>re-zone/re-zone.github.io</b>).</li>
-      <li>Permissions › Repository › <b>Contents: Read and write</b>. Nic dalšího není potřeba.</li>
-      <li>Vygeneruj token a zkopíruj ho sem. Token nikomu neposílej – posílá se jen na api.github.com.</li>
+      <li>Musíš mít zápis do obou repozitářů: do launcheru (<b>AlzHighMr/ReZone</b> › Settings › Collaborators) i do webu (člen organizace <b>re-zone</b> s právem zápisu).</li>
+      <li><b>Nejjednodušší – jeden klasický token:</b> otevři <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=ReZone%20editor" target="_blank" rel="noopener">GitHub › Tokens (classic)</a>, zaškrtni <b>repo</b>, vygeneruj a vlož do pole <b>GitHub token</b>. Pole „Token pro web“ nech prázdné.</li>
+      <li><b>Nebo dva fine-grained tokeny</b> (jeden fine-grained token neumí repozitáře dvou různých vlastníků):
+        <ul>
+          <li>token 1: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained token</a>, Resource owner <b>AlzHighMr</b>, repozitář <b>ReZone</b>, Contents: <b>Read and write</b> → pole <b>GitHub token</b>,</li>
+          <li>token 2: Resource owner <b>re-zone</b>, repozitář <b>re-zone.github.io</b>, Contents: <b>Read and write</b> → pole <b>Token pro web</b>. Pokud organizace vyžaduje schválení tokenů, schválí ho vlastník v re-zone › Settings › Personal access tokens › Pending requests.</li>
+        </ul>
+      </li>
+      <li>Token nikomu neposílej – posílá se jen na api.github.com.</li>
     </ol>
   </section>
 
@@ -349,7 +369,7 @@ details.adv > .in { padding: 0 14px 14px; }
   <section class="card" id="tab-clanky" hidden>
     <div class="eb">// web: prirucka.json</div>
     <h2>Články příručky</h2>
-    <p class="hint">Články se na webu ukážou v Příručce pod kapitolou „Než vyrazíš (MCM)“, v tomhle pořadí. <b>Úvod</b> je krátký text vždy vidět, <b>Text</b> je pod „Podrobnosti“ (bez úvodu je vidět celý). Formát textu: <code>## Podnadpis</code>, <code>- bod</code>, <code>1. krok</code>, <code>**tučně**</code>, <code>`Cesta › v › menu`</code>, <code>[odkaz](https://…)</code>, <code>&gt; Tip: …</code> nebo <code>&gt; Pozor: …</code>.</p>
+    <p class="hint">Články se na webu ukážou v Příručce pod kapitolou „Než vyrazíš (MCM)“, v tomhle pořadí. <b>Úvod</b> je krátký text vždy vidět, <b>Text</b> je pod „Podrobnosti“ (bez úvodu je vidět celý). Formát textu: <code>## Podnadpis</code>, <code>- bod</code>, <code>1. krok</code>, <code>**tučně**</code>, <code>`Cesta › v › menu`</code>, <code>[odkaz](https://…)</code>, <code>&gt; Tip: …</code> nebo <code>&gt; Pozor: …</code>. Obrázky a videa vložíš tlačítky nad textem na místo kurzoru – kamkoli do článku, i doprostřed. Zápis: <code>![popisek|vlevo](media/obrazek.jpg)</code>, <code>!video[popisek](https://youtu.be/…)</code>, umístění <code>vlevo</code>, <code>vpravo</code>, <code>maly</code> nebo nic (celá šířka). <code>---</code> = oddělovač.</p>
     <div id="clBody"></div>
     <div class="bar" data-save="clanky"></div>
   </section>
@@ -433,13 +453,18 @@ details.adv > .in { padding: 0 14px 14px; }
     web: { site: true, path: 'index.html', sha: null, orig: '', dirty: false, big: true }
   };
   var TAB_FILE = { news: 'news', opt: 'opt', patch: 'opt', moddb: 'moddb', src: 'src', ml: 'ml', hrac: 'src', gl: 'gl', web: 'web', clanky: 'pr', faq: 'pr' };
+  function tokenFor(path) {
+    var p = String(path), base = '/repos/' + S.site;
+    if (S.siteToken && S.site && (p === base || p.indexOf(base + '/') === 0 || p.indexOf(base + '?') === 0)) return S.siteToken;
+    return S.token;
+  }
   function api(path, opts) {
     opts = opts || {};
-    opts.headers = Object.assign({ 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + S.token, 'X-GitHub-Api-Version': '2022-11-28' }, opts.headers || {});
+    opts.headers = Object.assign({ 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + tokenFor(path), 'X-GitHub-Api-Version': '2022-11-28' }, opts.headers || {});
     return fetch('https://api.github.com' + path, opts).then(function (r) {
       return r.text().then(function (t) {
         var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
-        if (!r.ok) { var err = new Error((j && j.message) || ('HTTP ' + r.status)); err.status = r.status; throw err; }
+        if (!r.ok) { var err = new Error((j && j.message) || ('HTTP ' + r.status)); err.status = r.status; err.repo = (String(path).match(/^\/repos\/([^/]+\/[^/?]+)/) || [])[1] || ''; throw err; }
         return j;
       });
     });
@@ -447,12 +472,11 @@ details.adv > .in { padding: 0 14px 14px; }
   function getFile(fk) {
     var f = FILES[fk];
     if (f.big) {
-      // soubory nad 1 MB: sha pres "object", obsah primo z blobu (raw)
       var R = repoOf(f);
       return api(R + '/contents/' + f.path + '?ref=' + encodeURIComponent(S.branch) + '&t=' + Date.now(), { headers: { 'Accept': 'application/vnd.github.object' } })
         .then(function (j) {
           f.sha = j.sha;
-          return fetch('https://api.github.com' + R + '/git/blobs/' + j.sha, { headers: { 'Accept': 'application/vnd.github.raw', 'Authorization': 'Bearer ' + S.token, 'X-GitHub-Api-Version': '2022-11-28' } });
+          return fetch('https://api.github.com' + R + '/git/blobs/' + j.sha, { headers: { 'Accept': 'application/vnd.github.raw', 'Authorization': 'Bearer ' + tokenFor(R + '/'), 'X-GitHub-Api-Version': '2022-11-28' } });
         })
         .then(function (r) { if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.text(); })
         .then(function (t) { f.orig = t; return t; })
@@ -471,7 +495,7 @@ details.adv > .in { padding: 0 14px 14px; }
   }
   function friendly(e) {
     if (e.status === 401) return 'Token je neplatný nebo vypršel.';
-    if (e.status === 403) return 'GitHub odmítl přístup – token nemá právo zapisovat (Contents: Read and write), nebo je překročen limit dotazů.';
+    if (e.status === 403) return 'GitHub odmítl zápis' + (e.repo ? ' do ' + e.repo : '') + ' – token k tomuto repozitáři nemá Contents: Read and write' + (e.repo && e.repo === S.site ? ' (web patří organizaci re-zone: použij klasický token s „repo“, nebo druhý fine-grained token do pole „Token pro web“)' : '') + ', nebo je překročen limit dotazů.';
     if (e.status === 404) return 'Repozitář nebo soubor nebyl nalezen (nebo k němu token nemá přístup).';
     if (e.status === 409 || e.status === 422) return 'Soubor mezitím změnil někdo jiný. Klikni na NAČÍST ZNOVU a změny udělej ještě jednou.';
     return e.message || String(e);
@@ -603,12 +627,105 @@ details.adv > .in { padding: 0 14px 14px; }
 
   // ---------- PRIRUCKA (clanky a FAQ) ----------
   var PR = { clanky: [], faq: [] };
+  var MEDIA_PREV = {};
+
+  function mUrl(u) { u = String(u || '').trim(); return /^(https?:\/\/|media\/)[^\s"'<>]+$/i.test(u) ? u : ''; }
+  function ytId(u) { var m = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/i.exec(u); return m ? m[1] : ''; }
+  function mOpt(a) { var p = String(a || '').split('|'), o = { cap: p[0].trim(), pos: '' }; p.slice(1).forEach(function (x) { x = x.trim().toLowerCase(); if (/^(vlevo|vpravo|maly|malý|stred|střed)$/.test(x)) o.pos = x.replace('malý', 'maly').replace('střed', 'stred'); }); return o; }
+  function mFig(a, u, kind) {
+    var o = mOpt(a), url = mUrl(u); if (!url) return '';
+    var src = (typeof MEDIA_PREV !== 'undefined' && MEDIA_PREV[url]) || url, inner;
+    if (kind === 'video') {
+      var y = ytId(url);
+      inner = y ? '<div class="clvid"><iframe src="https://www.youtube-nocookie.com/embed/' + y + '?rel=0" title="' + esc(o.cap || 'Video') + '" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>'
+                : '<video src="' + esc(src) + '" controls preload="metadata" playsinline></video>';
+    } else inner = '<img src="' + esc(src) + '" alt="' + esc(o.cap) + '" loading="lazy">';
+    return '<figure class="clfig' + (o.pos ? ' ' + o.pos : '') + '">' + inner + (o.cap ? '<figcaption>' + esc(o.cap) + '</figcaption>' : '') + '</figure>';
+  }
+  function mBlock(l) {
+    var m;
+    if ((m = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(l))) return mFig(m[1], m[2], 'img');
+    if ((m = /^!video(?:\[([^\]]*)\])?\(([^)\s]+)\)$/i.exec(l))) return mFig(m[1] || '', m[2], 'video');
+    if (/^-{3,}$/.test(l)) return '<hr class="clhr">';
+    return null;
+  }
+
+  function mdInsert(ta, text, block) {
+    var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, before = v.slice(0, s), after = v.slice(e);
+    if (block) { if (before && !/\n\n$/.test(before)) text = (/\n$/.test(before) ? '\n' : '\n\n') + text; if (!/^\n/.test(after)) text += after ? '\n\n' : '\n'; }
+    ta.value = before + text + after; var c = before.length + text.length; ta.focus(); ta.setSelectionRange(c, c); ta.dispatchEvent(new Event('input'));
+  }
+  function mdWrap(ta, a, b, ph) {
+    var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, sel = v.slice(s, e) || ph;
+    ta.value = v.slice(0, s) + a + sel + b + v.slice(e); ta.focus(); ta.setSelectionRange(s + a.length, s + a.length + sel.length); ta.dispatchEvent(new Event('input'));
+  }
+  function mdLines(ta, pre) {
+    var v = ta.value, s = v.lastIndexOf('\n', ta.selectionStart - 1) + 1, e = v.indexOf('\n', ta.selectionEnd); if (e < 0) e = v.length;
+    var n = 0, block = v.slice(s, e).split('\n').map(function (x) { n++; return x.trim() ? (pre === '1.' ? n + '. ' : pre + ' ') + x.replace(/^([-*•]|\d+[.)])\s+/, '') : x; }).join('\n');
+    ta.value = v.slice(0, s) + block + v.slice(e); ta.focus(); ta.setSelectionRange(s, s + block.length); ta.dispatchEvent(new Event('input'));
+  }
+  function mdSlug(n) { return String(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '-').replace(/^-|-$/g, '') || 'soubor'; }
+  function mdUpload(file) {
+    var d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    var path = 'media/' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + mdSlug(file.name);
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(file); })
+      .then(function (b64) { return api('/repos/' + S.site + '/contents/' + path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Editor: médium ' + file.name + ' (' + S.user + ')', content: b64, branch: S.branch }) }); })
+      .then(function () { MEDIA_PREV[path] = URL.createObjectURL(file); return path; });
+  }
+  function mdMediaDlg(ta, kind) {
+    var vid = kind === 'video';
+    var cap = el('input', { type: 'text', placeholder: vid ? 'Popisek pod videem (nepovinné)' : 'Popisek pod obrázkem (nepovinné)' });
+    var pos = el('select', {}, [el('option', { value: '', text: 'Přes celou šířku' }), el('option', { value: 'maly', text: 'Menší, uprostřed' }), el('option', { value: 'vlevo', text: 'Vlevo, text obtéká' }), el('option', { value: 'vpravo', text: 'Vpravo, text obtéká' })]);
+    var url = el('input', { type: 'text', class: 'mono', placeholder: vid ? 'https://www.youtube.com/watch?v=… nebo odkaz na .mp4' : 'https://… odkaz na obrázek' });
+    var file = el('input', { type: 'file', accept: vid ? 'video/mp4,video/webm' : 'image/png,image/jpeg,image/webp,image/gif' });
+    var note = el('p', { class: 'msg' });
+    var lim = vid ? 50 : 10;
+    var wrap = el('div', {}, [
+      el('label', { class: 'f' }, [el('span', { text: vid ? 'Odkaz (YouTube nebo soubor)' : 'Odkaz na obrázek' }), url]),
+      el('label', { class: 'f' }, [el('span', { text: 'nebo nahraj z počítače (max ' + lim + ' MB, uloží se do media/ na webu)' }), file]),
+      el('div', { class: 'mdrow' }, [el('label', { class: 'f' }, [el('span', { text: 'Popisek' }), cap]), el('label', { class: 'f' }, [el('span', { text: 'Umístění' }), pos])]),
+      el('p', { class: 'hint', text: 'Vloží se na místo kurzoru v textu – klidně doprostřed článku. ' + (vid ? 'Velká videa raději dej na YouTube a vlož odkaz.' : '') }), note]);
+    return dialog(vid ? 'Vložit video' : 'Vložit obrázek', wrap, [
+      { label: 'Vložit', cls: 'pri', value: function () {
+        var f = file.files && file.files[0], u = url.value.trim();
+        if (!f && !mUrl(u)) { note.className = 'msg err'; note.textContent = 'Zadej odkaz (https://…) nebo vyber soubor.'; return; }
+        if (f && f.size > lim * 1048576) { note.className = 'msg err'; note.textContent = 'Soubor je větší než ' + lim + ' MB.'; return; }
+        return { f: f, u: u };
+      } },
+      { label: 'Zpět', value: false }])
+      .then(function (r) {
+        if (!r) return;
+        var c = cap.value.replace(/[\[\]|]/g, ' ').trim(), opt = c + (pos.value ? '|' + pos.value : '');
+        var put = function (u) { mdInsert(ta, vid ? '!video[' + opt + '](' + u + ')' : '![' + opt + '](' + u + ')', true); };
+        if (!r.f) { put(r.u); return; }
+        var info = el('p', { class: 'msg', text: 'Nahrávám ' + r.f.name + '…' }); ta.parentNode.insertBefore(info, ta);
+        return mdUpload(r.f).then(function (p) { info.className = 'msg ok'; info.textContent = 'Nahráno: ' + p + ' (na webu se ukáže po uložení článku a obnovení stránek).'; put(p); },
+          function (e) { info.className = 'msg err'; info.textContent = 'Nahrání se nepovedlo: ' + (e && e.status ? friendly(e) : (e && e.message) || e); });
+      });
+  }
+  function mdToolbar(ta) {
+    var b = function (t, title, fn) { return el('button', { type: 'button', class: 'btn small', text: t, title: title, onclick: function (e) { e.preventDefault(); fn(); } }); };
+    return el('div', { class: 'mdbar' }, [
+      b('B', 'Tučně', function () { mdWrap(ta, '**', '**', 'tučný text'); }),
+      b('Podnadpis', 'Podnadpis v článku', function () { mdInsert(ta, '## Podnadpis', true); }),
+      b('• Seznam', 'Odrážky z vybraných řádků', function () { mdLines(ta, '-'); }),
+      b('1. Kroky', 'Číslované kroky z vybraných řádků', function () { mdLines(ta, '1.'); }),
+      b('Odkaz', 'Odkaz na web', function () { mdWrap(ta, '[', '](https://)', 'text odkazu'); }),
+      b('Cesta', 'Cesta v menu, např. Nastavení › Grafika', function () { mdWrap(ta, '`', '`', 'Nastavení › Grafika'); }),
+      b('Tip', 'Rámeček s tipem', function () { mdInsert(ta, '> Tip: ', true); }),
+      b('Pozor', 'Rámeček s varováním', function () { mdInsert(ta, '> Pozor: ', true); }),
+      b('Obrázek', 'Vložit obrázek na místo kurzoru', function () { mdMediaDlg(ta, 'img'); }),
+      b('Video', 'Vložit video na místo kurzoru', function () { mdMediaDlg(ta, 'video'); }),
+      b('Oddělovač', 'Vodorovná čára', function () { mdInsert(ta, '---', true); })
+    ]);
+  }
   function prMd(t) {
     var e = function (x) { return esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>'); };
     var out = [], list = null, end = function () { if (list) { out.push('</' + list + '>'); list = null; } };
     String(t || '').split(/\r?\n/).forEach(function (line) {
-      var l = line.trim(), m;
+      var l = line.trim(), m, mb;
       if (!l) { end(); return; }
+      if ((mb = mBlock(l)) !== null) { end(); if (mb) out.push(mb); return; }
       if ((m = /^[-*•]\s+(.*)/.exec(l))) { if (list !== 'ul') { end(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + e(m[1]) + '</li>'); return; }
       if ((m = /^\d+[.)]\s+(.*)/.exec(l))) { if (list !== 'ol') { end(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + e(m[1]) + '</li>'); return; }
       end();
@@ -640,6 +757,7 @@ details.adv > .in { padding: 0 14px 14px; }
         var inp = f.area ? el('textarea', { class: 'mono', style: 'min-height:' + (f.h || 120) + 'px', spellcheck: 'true' }) : el('input', { type: 'text' });
         inp.value = it[f.k] || '';
         inp.addEventListener('input', function () { it[f.k] = inp.value; setDirty('pr'); if (f.md) upd(); if (f === fields[0]) head.firstChild.textContent = (i + 1) + '. ' + (inp.value || '(bez názvu)'); });
+        if (f.md && f.area && f.k !== 'uvod') lab.appendChild(mdToolbar(inp));
         lab.appendChild(inp); card.appendChild(lab);
       });
       card.appendChild(prev); upd();
@@ -2010,31 +2128,39 @@ details.adv > .in { padding: 0 14px 14px; }
     var t = null; try { t = sessionStorage.getItem('rzed_tab'); } catch (e) { /* nic */ }
     openTab(TAB_FILE[t] ? t : 'opt');
   }
-  function login(token, repo, branch, persist, silent, site) {
+  function probeWrite(R) {
+    return api('/repos/' + R + '/git/blobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: 'rzed', encoding: 'utf-8' }) })
+      .then(function () { return true; }, function (e) { if (e.status === 403 || e.status === 404) return false; throw e; });
+  }
+  function login(token, repo, branch, persist, silent, site, siteToken) {
     var clean = function (s) { return String(s || '').replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, ''); };
-    S.token = token; S.repo = clean(repo); S.site = clean(site || $('siteRepo').value); S.branch = branch || 'main';
+    S.token = token; S.siteToken = siteToken || ''; S.repo = clean(repo); S.site = clean(site || $('siteRepo').value); S.branch = branch || 'main';
     var m = $('loginMsg'); if (!silent) { m.className = 'msg'; m.textContent = 'Ověřuji…'; }
     return Promise.all([api('/user'), api('/repos/' + S.repo), api('/repos/' + S.site)]).then(function (r) {
       S.user = r[0].login;
       if (!(r[1].permissions && r[1].permissions.push)) throw new Error('Účet ' + S.user + ' nemá do repozitáře ' + S.repo + ' právo zapisovat. Požádej správce, ať tě přidá jako Collaborator.');
       if (!(r[2].permissions && r[2].permissions.push)) throw new Error('Účet ' + S.user + ' nemá do repozitáře webu ' + S.site + ' právo zapisovat. Požádej správce, ať tě přidá do organizace.');
-      store('rzed_token', token, persist); store('rzed_repo', S.repo, persist); store('rzed_site', S.site, persist); store('rzed_branch', S.branch, persist);
+      return Promise.all([probeWrite(S.repo), probeWrite(S.site)]);
+    }).then(function (w) {
+      if (!w[0]) throw new Error('Token nemůže zapisovat do ' + S.repo + '. U fine-grained tokenu zkontroluj Resource owner AlzHighMr a Contents: Read and write, nebo použij klasický token se zaškrtnutým „repo“.');
+      if (!w[1]) throw new Error(S.siteToken ? 'Token pro web nemůže zapisovat do ' + S.site + '. Zkontroluj Resource owner re-zone, Contents: Read and write a jestli ho organizace schválila.' : 'Token nemůže zapisovat do ' + S.site + '. Fine-grained token neumí repozitáře dvou vlastníků – použij klasický token se zaškrtnutým „repo“, nebo vlož druhý fine-grained token (Resource owner re-zone) do pole „Token pro web“.');
+      store('rzed_token', token, persist); store('rzed_site_token', S.siteToken || null, persist); store('rzed_repo', S.repo, persist); store('rzed_site', S.site, persist); store('rzed_branch', S.branch, persist);
       m.textContent = ''; enter();
     }).catch(function (e) {
-      if (silent) { store('rzed_token', null); return; }
+      if (silent) { store('rzed_token', null); store('rzed_site_token', null); return; }
       m.className = 'msg err'; m.textContent = e.status ? friendly(e) : e.message;
     });
   }
   $('loginBtn').addEventListener('click', function () {
     var t = $('token').value.trim();
     if (!t) { $('loginMsg').className = 'msg err'; $('loginMsg').textContent = 'Vlož token.'; return; }
-    login(t, $('repo').value.trim(), $('branch').value.trim(), $('remember').checked);
+    login(t, $('repo').value.trim(), $('branch').value.trim(), $('remember').checked, false, null, $('siteToken').value.trim());
   });
   $('token').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('loginBtn').click(); });
   $('logout').addEventListener('click', function () {
     var dirty = Object.keys(FILES).some(function (k) { return FILES[k].dirty; });
     (dirty ? confirmBox('Odhlásit?', '<p>Máš neuložené změny – po odhlášení se ztratí.</p>', 'Odhlásit') : Promise.resolve(true))
-      .then(function (ok) { if (!ok) return; Object.keys(FILES).forEach(function (k) { FILES[k].dirty = false; }); store('rzed_token', null); store('rzed_repo', null); store('rzed_site', null); store('rzed_branch', null); location.reload(); });
+      .then(function (ok) { if (!ok) return; Object.keys(FILES).forEach(function (k) { FILES[k].dirty = false; }); store('rzed_token', null); store('rzed_site_token', null); store('rzed_repo', null); store('rzed_site', null); store('rzed_branch', null); location.reload(); });
   });
   document.querySelectorAll('#subtabs button').forEach(function (b) { b.addEventListener('click', function () { openTab(b.dataset.tab); }); });
   document.querySelectorAll('#tabs button').forEach(function (b) {
@@ -2052,7 +2178,7 @@ details.adv > .in { padding: 0 14px 14px; }
     if (sr) $('siteRepo').value = sr;
     if (br) $('branch').value = br;
     var persisted = false; try { persisted = !!localStorage.getItem('rzed_token'); } catch (e) { /* nic */ }
-    login(saved, $('repo').value, $('branch').value, persisted, true);
+    login(saved, $('repo').value, $('branch').value, persisted, true, null, load('rzed_site_token'));
   }
 })();
 </script>
