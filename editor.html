@@ -204,6 +204,33 @@ details.adv > .in { padding: 0 14px 14px; }
 .mdbar button { padding: 4px 9px; font-size: 13px; }
 .mdrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mdrow label.f { margin: 0; }
+.nx-wrap { display: grid; grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 12px; }
+.nx-wrap > * { min-width: 0; }
+.nx-wrap[hidden] { display: none; }
+.nx-side .bar2 { display: flex; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
+.nx-img { display: flex; gap: 8px; align-items: center; }
+.nx-img input[type=text] { flex: 1; }
+.nx-thumb { width: 100%; aspect-ratio: 3 / 1; background: #111 center / cover no-repeat; border: 1px solid var(--line); margin-top: 6px; }
+.nx-link { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 6px; margin: 0 0 6px; }
+.nx-prev { border: 1px solid var(--line); background: #0c0c0c; padding: 12px; }
+.nx-prev .lbl { font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 4px 0 8px; }
+.nx-hero { position: relative; min-height: 210px; background: #161616 center / cover no-repeat; border: 1px solid #2a2a2a; margin-bottom: 16px; }
+.nx-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #000e, #0008 60%, #0002); }
+.nx-hero .in { position: relative; padding: 22px 24px; max-width: 80%; }
+.nx-hero h3 { font: 700 26px/1.05 var(--cond); text-transform: uppercase; color: var(--amber); margin: 0 0 4px; }
+.nx-hero .d, .nx-det .d { font: 600 11px/1 var(--mono); color: var(--muted); }
+.nx-hero p { white-space: pre-line; color: #e6e3dc; font-size: 14px; line-height: 1.45; margin: 10px 0 14px; }
+.nx-hero .more { display: inline-block; border: 1px solid var(--amber); color: var(--amber); padding: 7px 34px; font: 700 13px/1 var(--cond); letter-spacing: .12em; }
+.nx-det .ban { aspect-ratio: 3 / 1; background: #161616 center / cover no-repeat; border: 1px solid #2a2a2a; margin-bottom: 10px; }
+.nx-det .tt { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.nx-det h3 { font: 700 24px/1.05 var(--cond); text-transform: uppercase; margin: 0; color: #f0efe9; }
+.nx-det .ln { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 0; }
+.nx-det .ln a { color: #6fa8ff; font-style: italic; font-weight: 600; }
+.nx-det .bd { font-size: 14.5px; line-height: 1.55; margin-top: 10px; }
+.nx-det .bd h4 { font: 700 19px/1.1 var(--cond); text-transform: uppercase; color: #fff; margin: 16px 0 6px; }
+.nx-det .bd ul { padding-left: 20px; margin: 4px 0 10px; }
+@media (max-width: 1200px) { .nx-wrap { grid-template-columns: 240px minmax(0, 1fr); } .nx-prev { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .nx-wrap { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -265,13 +292,18 @@ details.adv > .in { padding: 0 14px 14px; }
   </section>
 
   <section class="card" id="tab-news" hidden>
-    <div class="eb">// ReZone/changelog.md</div>
+    <div class="eb">// ReZone/novinky.md</div>
     <h2>Novinky</h2>
-    <p class="hint">Text na hlavní stránce launcheru. <code># Nadpis</code>, <code>## Podnadpis</code>, <code>- bod</code>. Vpravo je náhled.</p>
-    <div class="grid2" style="margin-top:12px">
-      <textarea id="newsText" class="mono" style="min-height:420px" spellcheck="true"></textarea>
-      <div class="news-prev" id="newsPrev"></div>
+    <p class="hint">Novinky v launcheru (hlavní stránka a stránka Novinky) a na webu v záložce Novinky. Nahoře je nejnovější – ta se ukáže na hlavní stránce launcheru. Shrnutí je první odstavec textu. Obrázek: široký (ideálně 1920×640 nebo 1920×1080), jpg/png/webp do 5 MB.</p>
+    <div class="nx-wrap">
+      <div class="nx-side">
+        <div class="bar2"><button class="btn small pri" id="nxAdd">+ Nová novinka</button><button class="btn small" id="nxRaw" title="Celý soubor novinky.md jako text">Text</button></div>
+        <div class="list" id="nxList"></div>
+      </div>
+      <div id="nxForm"></div>
+      <div class="nx-prev" id="nxPrev"></div>
     </div>
+    <textarea id="nxText" class="mono" style="min-height:460px;margin-top:12px" spellcheck="true" hidden></textarea>
     <div class="bar" data-save="news"></div>
   </section>
 
@@ -443,7 +475,7 @@ details.adv > .in { padding: 0 14px 14px; }
   function repoOf(f) { return '/repos/' + (f && f.site ? S.site : S.repo); }
   // soubor -> stav; zalozka -> soubor (Volitelne mody i Patche jsou v optional.json)
   var FILES = {
-    news: { path: 'ReZone/changelog.md', sha: null, orig: '', dirty: false },
+    news: { path: 'ReZone/novinky.md', sha: null, orig: '', dirty: false },
     opt: { path: 'ReZone/optional.json', sha: null, orig: '', dirty: false },
     moddb: { path: 'ReZone/moddb.json', sha: null, orig: '', dirty: false },
     src: { path: 'ReZone/sources.json', sha: null, orig: '', dirty: false },
@@ -599,30 +631,194 @@ details.adv > .in { padding: 0 14px 14px; }
     if (!loaded[fk]) loadFile(fk, tab); else if (onShow[tab]) onShow[tab]();
   }
 
-  // ---------- NOVINKY ----------
-  function md(t) {
-    var out = [], inList = false;
-    String(t).split(/\r?\n/).forEach(function (line) {
-      var l = line.trim(), li = /^[-*•]\s+(.*)/.exec(l);
-      if (li) { if (!inList) { out.push('<ul>'); inList = true; } out.push('<li>' + esc(li[1]) + '</li>'); return; }
-      if (inList) { out.push('</ul>'); inList = false; }
-      if (/^##\s+/.test(l)) out.push('<h2>' + esc(l.replace(/^##\s+/, '')) + '</h2>');
-      else if (/^#\s+/.test(l)) out.push('<h1>' + esc(l.replace(/^#\s+/, '')) + '</h1>');
-      else if (l) out.push('<p>' + esc(l) + '</p>');
+  // ---------- NOVINKY (ReZone/novinky.md, stejny format jako cte launcher a web) ----------
+  var NX = { items: [], sel: 0, raw: false, blobs: {} };
+  function nxParse(text) {
+    var out = [], meta = false;
+    String(text).replace(/^\uFEFF/, '').split(/\r?\n/).forEach(function (line) {
+      var t = line.replace(/\s+$/, ''), m;
+      if ((m = /^# (.*)$/.exec(t))) { out.push({ title: m[1].trim(), date: '', image: '', links: [], body: [] }); meta = true; return; }
+      var it = out[out.length - 1]; if (!it) return;
+      if (meta) {
+        if (!t.trim()) return;
+        var kv = /^([^:]+):\s*(.*)$/.exec(t), k = kv ? kv[1].trim().toLowerCase() : '';
+        if (k === 'datum' || k === 'date') { it.date = kv[2].trim(); return; }
+        if (k === 'obrázek' || k === 'obrazek' || k === 'image') { it.image = kv[2].trim(); return; }
+        if (k === 'odkazy' || k === 'links') {
+          it.links = kv[2].split(',').map(function (p) { var i = p.indexOf('|'); return i < 0 ? null : { name: p.slice(0, i).trim(), url: p.slice(i + 1).trim() }; }).filter(function (l) { return l && /^https?:/.test(l.url); });
+          return;
+        }
+        meta = false;
+      }
+      it.body.push(t);
     });
-    if (inList) out.push('</ul>');
+    out.forEach(function (it) { while (it.body.length && !it.body[it.body.length - 1].trim()) it.body.pop(); it.body = it.body.join('\n'); });
+    return out;
+  }
+  function nxClean(v) { return String(v || '').replace(/[\r\n]+/g, ' ').trim(); }
+  function nxBody(b) { return String(b || '').replace(/\r\n/g, '\n').replace(/^# /gm, '## ').replace(/\s+$/, ''); }
+  function nxSerialize(items) {
+    return items.map(function (it) {
+      var h = ['# ' + nxClean(it.title)];
+      if (nxClean(it.date)) h.push('Datum: ' + nxClean(it.date));
+      if (nxClean(it.image)) h.push('Obrázek: ' + nxClean(it.image));
+      var ln = it.links.filter(function (l) { return nxClean(l.url); }).map(function (l) { return nxClean(l.name).replace(/[|,]/g, ' ') + ' | ' + nxClean(l.url).replace(/,/g, '%2C'); });
+      if (ln.length) h.push('Odkazy: ' + ln.join(', '));
+      var b = nxBody(it.body);
+      return h.join('\n') + (b ? '\n\n' + b : '') + '\n';
+    }).join('\n');
+  }
+  function nxSummary(body) {
+    var s = [];
+    String(body || '').split('\n').some(function (l) {
+      l = l.trim();
+      if (!l) return s.length > 0;
+      if (/^#/.test(l)) return s.length > 0;
+      s.push(l.replace(/^[-*]\s+/, '• ').replace(/\*\*/g, ''));
+      return s.length >= 4;
+    });
+    return s.join('\n');
+  }
+  function nxImg(i) {
+    i = String(i || '').trim(); if (!i) return '';
+    if (NX.blobs[i]) return NX.blobs[i];
+    return /^https?:\/\//.test(i) ? i : 'https://raw.githubusercontent.com/' + S.repo + '/' + S.branch + '/' + i.replace(/^\/+/, '');
+  }
+  function nxBg(u) { return u ? 'background-image:url("' + u.replace(/"/g, '%22') + '")' : ''; }
+  function nxInline(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+  function nxRender(body) {
+    var out = [], list = false;
+    String(body || '').split('\n').forEach(function (raw) {
+      var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l);
+      if (li) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + nxInline(li[1]) + '</li>'); return; }
+      if (list) { out.push('</ul>'); list = false; }
+      if (h) out.push('<h4>' + nxInline(h[1]) + '</h4>'); else if (l) out.push('<p>' + nxInline(l) + '</p>');
+    });
+    if (list) out.push('</ul>');
     return out.join('');
   }
+  function nxToday() { var d = new Date(); return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear(); }
+  function nxChanged() { setDirty('news'); }
+  function nxPreview() {
+    var p = $('nxPrev'), it = NX.items[NX.sel];
+    if (!it) { p.innerHTML = '<p class="hint">Žádná novinka.</p>'; return; }
+    var img = nxImg(it.image), top = NX.sel === 0;
+    p.innerHTML = '<div class="lbl">' + (top ? 'Hlavní stránka launcheru' : 'Karta v seznamu novinek') + '</div>' +
+      '<div class="nx-hero" style="' + esc(nxBg(img)) + '"><div class="in"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="d">' + esc(it.date) + '</span><p>' + esc(nxSummary(it.body)) + '</p><span class="more">VÍCE</span></div></div>' +
+      '<div class="lbl">Stránka novinky</div><div class="nx-det">' + (img ? '<div class="ban" style="' + esc(nxBg(img)) + '"></div>' : '') +
+      '<div class="tt"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="d">' + esc(it.date) + '</span></div>' +
+      (it.links.some(function (l) { return l.url; }) ? '<div class="ln">' + it.links.filter(function (l) { return l.url; }).map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name || l.url) + '</a>'; }).join('') + '</div>' : '') +
+      '<div class="bd">' + (nxRender(it.body) || '<p class="hint">Bez textu.</p>') + '</div></div>';
+  }
+  function nxList() {
+    var L = $('nxList'); L.innerHTML = '';
+    NX.items.forEach(function (it, i) {
+      L.appendChild(el('button', { class: 'item' + (i === NX.sel ? ' on' : '') + (it.title.trim() ? '' : ' bad'), onclick: function () { NX.sel = i; nxAll(); } }, [
+        el('span', { class: 't', text: (it.title.trim() || 'Bez nadpisu') }, i === 0 ? [el('span', { class: 'tag', text: 'hlavní' })] : []),
+        el('span', { class: 's', text: (it.date || 'bez data') + (it.image ? ' · obrázek' : '') })]));
+    });
+    if (!NX.items.length) L.appendChild(el('p', { class: 'hint', style: 'padding:10px', text: 'Zatím žádné novinky.' }));
+  }
+  function nxUpload(file) {
+    var d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    var path = 'ReZone/novinky/' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + mdSlug(file.name);
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(file); })
+      .then(function (b64) { return api('/repos/' + S.repo + '/contents/' + path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Editor: obrázek novinky ' + file.name + ' (' + S.user + ')', content: b64, branch: S.branch }) }); })
+      .then(function () { NX.blobs[path] = URL.createObjectURL(file); return path; });
+  }
+  function nxForm() {
+    var F = $('nxForm'); F.innerHTML = '';
+    var it = NX.items[NX.sel]; if (!it) return;
+    var i = NX.sel;
+    var inp = function (label, key, ph) {
+      var x = el('input', { type: 'text', value: it[key], placeholder: ph || '' });
+      x.addEventListener('input', function () { it[key] = x.value; nxChanged(); nxList(); nxPreview(); });
+      return el('label', { class: 'f' }, [el('span', { text: label }), x]);
+    };
+    var tools = el('div', { class: 'bar2', style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
+      el('button', { class: 'btn small', text: '↑', title: 'Posunout výš (novější)', disabled: i === 0, onclick: function () { NX.items.splice(i - 1, 0, NX.items.splice(i, 1)[0]); NX.sel = i - 1; nxChanged(); nxAll(); } }),
+      el('button', { class: 'btn small', text: '↓', title: 'Posunout níž (starší)', disabled: i >= NX.items.length - 1, onclick: function () { NX.items.splice(i + 1, 0, NX.items.splice(i, 1)[0]); NX.sel = i + 1; nxChanged(); nxAll(); } }),
+      el('button', { class: 'btn small danger', text: 'Smazat', onclick: function () {
+        confirmBox('Smazat novinku?', '<p>„' + esc(it.title || 'Bez nadpisu') + '“ zmizí z launcheru i webu po uložení.</p>', 'Smazat').then(function (ok) {
+          if (!ok) return; NX.items.splice(i, 1); NX.sel = Math.max(0, Math.min(i, NX.items.length - 1)); nxChanged(); nxAll();
+        });
+      } })]);
+    F.appendChild(tools);
+    F.appendChild(inp('Nadpis', 'title', 'např. Re:Zone 1.2 – novinky z prosince'));
+    F.appendChild(inp('Datum', 'date', 'např. ' + nxToday()));
+    var img = el('input', { type: 'text', class: 'mono', value: it.image, placeholder: 'ReZone/novinky/obrazek.jpg nebo https://…' });
+    var thumb = el('div', { class: 'nx-thumb', style: nxBg(nxImg(it.image)) });
+    var file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+    var note = el('span', { class: 'msg' });
+    var up = el('button', { class: 'btn small', text: 'Nahrát…', onclick: function () { file.click(); } });
+    img.addEventListener('input', function () { it.image = img.value.trim(); thumb.setAttribute('style', nxBg(nxImg(it.image))); nxChanged(); nxList(); nxPreview(); });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0]; file.value = ''; if (!f) return;
+      if (f.size > 5 * 1048576) { note.className = 'msg err'; note.textContent = 'Obrázek je větší než 5 MB – zmenši ho, hráči ho stahují.'; return; }
+      up.disabled = true; note.className = 'msg'; note.textContent = 'Nahrávám…';
+      nxUpload(f).then(function (path) {
+        it.image = path; img.value = path; thumb.setAttribute('style', nxBg(nxImg(path))); nxChanged(); nxList(); nxPreview();
+        note.className = 'msg ok'; note.textContent = 'Nahráno. Ulož novinky, aby se obrázek použil.';
+      }, function (e) { note.className = 'msg err'; note.textContent = friendly(e); }).then(function () { up.disabled = false; });
+    });
+    F.appendChild(el('label', { class: 'f' }, [el('span', { text: 'Obrázek' }), el('div', { class: 'nx-img' }, [img, up, file])]));
+    F.appendChild(thumb); F.appendChild(note);
+    var links = el('div', {});
+    var drawLinks = function () {
+      links.innerHTML = '';
+      it.links.forEach(function (l, k) {
+        var n = el('input', { type: 'text', value: l.name, placeholder: 'Název' }), u = el('input', { type: 'text', class: 'mono', value: l.url, placeholder: 'https://…' });
+        n.addEventListener('input', function () { l.name = n.value; nxChanged(); nxPreview(); });
+        u.addEventListener('input', function () { l.url = u.value.trim(); nxChanged(); nxPreview(); });
+        links.appendChild(el('div', { class: 'nx-link' }, [n, u, el('button', { class: 'btn small danger', text: '✕', title: 'Odebrat odkaz', onclick: function () { it.links.splice(k, 1); nxChanged(); drawLinks(); nxPreview(); } })]));
+      });
+      links.appendChild(el('button', { class: 'btn small', text: '+ Odkaz', onclick: function () { it.links.push({ name: '', url: '' }); drawLinks(); } }));
+    };
+    drawLinks();
+    F.appendChild(el('label', { class: 'f' }, [el('span', { text: 'Odkazy (nepovinné, např. Discord, ModDB, video)' })]));
+    F.appendChild(links);
+    var ta = el('textarea', { class: 'mono', style: 'min-height:300px', spellcheck: 'true' }); ta.value = it.body;
+    ta.addEventListener('input', function () { it.body = ta.value; nxChanged(); nxPreview(); });
+    var bar = el('div', { class: 'mdbar' }, [
+      el('button', { class: 'btn small', type: 'button', html: '<b>B</b>', title: 'Tučně', onclick: function () { mdWrap(ta, '**', '**', 'text'); } }),
+      el('button', { class: 'btn small', type: 'button', text: 'Podnadpis', onclick: function () { mdLines(ta, '##'); } }),
+      el('button', { class: 'btn small', type: 'button', text: '• Odrážky', onclick: function () { mdLines(ta, '-'); } })]);
+    F.appendChild(el('label', { class: 'f' }, [el('span', { text: 'Text (první odstavec = shrnutí na kartě)' })]));
+    F.appendChild(bar); F.appendChild(ta);
+  }
+  function nxAll() { nxList(); nxForm(); nxPreview(); }
+  function nxSetRaw(on) {
+    if (on === NX.raw) return;
+    if (on) { $('nxText').value = nxSerialize(NX.items); }
+    else { NX.items = nxParse($('nxText').value); NX.sel = Math.min(NX.sel, Math.max(0, NX.items.length - 1)); }
+    NX.raw = on;
+    $('nxText').hidden = !on; document.querySelector('#tab-news .nx-wrap').hidden = on;
+    $('nxRaw').textContent = on ? 'Formulář' : 'Text';
+    if (!on) nxAll();
+  }
   builders.news = function (text) {
-    var ta = $('newsText'); ta.value = text;
-    var upd = function () { $('newsPrev').innerHTML = md(ta.value) || '<p class="hint">Prázdné.</p>'; };
-    ta.oninput = function () { upd(); setDirty('news'); };
-    upd();
+    NX.items = nxParse(text); NX.sel = 0; NX.raw = false;
+    $('nxText').hidden = true; document.querySelector('#tab-news .nx-wrap').hidden = false; $('nxRaw').textContent = 'Text';
+    $('nxText').oninput = nxChanged;
+    $('nxAdd').onclick = function () {
+      if (NX.raw) nxSetRaw(false);
+      NX.items.unshift({ title: '', date: nxToday(), image: '', links: [], body: '' }); NX.sel = 0; nxChanged(); nxAll();
+      var t = document.querySelector('#nxForm input'); if (t) t.focus();
+    };
+    $('nxRaw').onclick = function () { nxSetRaw(!NX.raw); };
+    nxAll();
   };
   validators.news = function () {
-    var t = $('newsText').value.replace(/\r\n/g, '\n');
-    if (!/\n$/.test(t)) t += '\n';
-    return { text: t, errors: t.trim() ? [] : ['Novinky nesmí být prázdné.'] };
+    var items = NX.raw ? nxParse($('nxText').value) : NX.items, errors = [];
+    if (!items.length) errors.push('Novinky nesmí být prázdné – přidej aspoň jednu.');
+    items.forEach(function (it, i) {
+      var n = 'Novinka ' + (i + 1) + (it.title.trim() ? ' („' + it.title.trim() + '“)' : '');
+      if (!it.title.trim()) errors.push(n + ': chybí nadpis.');
+      if (it.image && !/^https?:\/\//.test(it.image) && !/\.(jpe?g|png|webp)$/i.test(it.image)) errors.push(n + ': obrázek musí být .jpg, .png nebo .webp.');
+      it.links.forEach(function (l) { if (l.url && !/^https?:\/\/\S+$/.test(l.url)) errors.push(n + ': odkaz „' + (l.name || l.url) + '“ musí začínat https://.'); });
+      if (!nxBody(it.body)) errors.push(n + ': chybí text.');
+    });
+    return { text: nxSerialize(items), errors: errors };
   };
 
   // ---------- PRIRUCKA (clanky a FAQ) ----------

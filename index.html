@@ -553,6 +553,48 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 .trtiers button { background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; font: 14px var(--body); cursor: pointer; }
 .trtiers button:hover { color: var(--text); border-color: var(--muted); }
 .trtiers button.on { color: var(--bg); background: var(--amber); border-color: var(--amber); font-weight: 600; }
+
+/* novinky */
+.newsview { position: relative; z-index: 1; max-width: 1340px; margin: 26px auto 60px; background: #101010f0; border: 1px solid #262626; padding: 26px 34px 50px; }
+.newsview::before { content: ""; position: absolute; left: -1px; right: -1px; top: -1px; height: 3px; background: linear-gradient(90deg, var(--rust) 0 180px, var(--amber) 180px 230px, #2a2a2a 230px); }
+.newsview[hidden] { display: none; }
+.nw-head { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin: 0 0 18px; }
+.nw-head h2 { margin: 0; }
+.nw-back { font: 600 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); text-decoration: none; }
+.nw-back:hover { color: #fff; }
+.nw-hero { position: relative; display: block; min-height: 340px; border: 1px solid #2a2a2a; background: #161616 center / cover no-repeat; text-decoration: none; color: inherit; margin: 0 0 22px; }
+.nw-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #000e 0%, #000a 45%, #0002 100%); }
+.nw-hero .in { position: relative; max-width: 640px; padding: 40px 44px; }
+.nw-hero h3 { font: 700 40px/1.05 var(--display); text-transform: uppercase; color: var(--amber); margin: 0 0 6px; letter-spacing: .02em; }
+.nw-date { font: 600 12px/1 var(--mono); color: var(--muted); letter-spacing: .08em; }
+.nw-hero p { color: #e6e3dc; font-size: 17px; line-height: 1.5; margin: 16px 0 26px; white-space: pre-line; }
+.nw-more { display: inline-block; border: 1px solid var(--amber); color: var(--amber); padding: 12px 54px; font: 700 15px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.nw-hero:hover .nw-more { background: var(--amber); color: #111; }
+.nw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.nw-card { display: block; border: 1px solid #2a2a2a; background: #151515; text-decoration: none; color: inherit; }
+.nw-card:hover { border-color: var(--amber); }
+.nw-card .im { aspect-ratio: 2 / 1; background: #1b1b1b center / cover no-repeat; }
+.nw-card .tx { padding: 12px 14px 14px; }
+.nw-card h4 { font: 700 20px/1.1 var(--display); text-transform: uppercase; margin: 0 0 4px; color: #eee; }
+.nw-card:hover h4 { color: var(--amber); }
+.nw-card p { color: #bdb9b0; font-size: 14.5px; line-height: 1.45; margin: 8px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nw-art { max-width: 960px; }
+.nw-banner { aspect-ratio: 3 / 1; background: #161616 center / cover no-repeat; border: 1px solid #2a2a2a; margin: 0 0 18px; }
+.nw-title { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid #2f2f2f; padding: 0 0 10px; }
+.nw-title h3 { font: 700 36px/1.05 var(--display); text-transform: uppercase; margin: 0; color: #f0efe9; }
+.nw-links { display: flex; flex-wrap: wrap; gap: 18px; margin: 10px 0 0; }
+.nw-links a { color: #6fa8ff; font-style: italic; font-weight: 600; }
+.nw-body p { max-width: none; }
+.nw-body { margin: 18px 0 0; font-size: 17px; line-height: 1.6; color: #dcd9d2; }
+.nw-body h4 { font: 700 26px/1.15 var(--display); text-transform: uppercase; color: #fff; margin: 26px 0 8px; }
+.nw-body ul { margin: 8px 0 14px; padding-left: 22px; }
+.nw-body li { margin: 3px 0; }
+.nw-body b { color: #fff; }
+.nw-nav { display: flex; gap: 12px; margin: 34px 0 0; }
+.nw-nav a { border: 1px solid #444; color: #ccc; padding: 10px 26px; text-decoration: none; font: 700 14px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.nw-nav a:hover { border-color: var(--amber); color: var(--amber); }
+.nw-msg { color: var(--muted); font-size: 16px; }
+@media (max-width: 900px) { .newsview { padding: 18px 16px 30px; margin-top: 12px; } .nw-hero .in { padding: 26px 22px; } .nw-hero h3 { font-size: 30px; } .nw-title h3 { font-size: 28px; } }
 </style>
 <style>
 .nv-idl { margin: -4px 0 10px; font: 12.5px/1.4 "JetBrains Mono", Consolas, monospace; color: #96938b; }
@@ -574,6 +616,7 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
   <div class="ab-in">
     <nav class="ab-tabs" aria-label="Části">
       <a href="#rezone" data-view="info">Informace</a>
+      <a href="#novinky" data-view="news">Novinky</a>
       <a href="#start" data-view="install">Instalace</a>
       <a href="#prehled" data-view="guide">Příručka</a>
       <a href="#db" data-view="db">Databáze</a>
@@ -597,6 +640,7 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
     <div id="db-list"></div>
   </div>
 </section>
+<section id="view-news" class="newsview" hidden><div id="news-root"></div></section>
 <section id="view-craft" class="appview" hidden>
   <aside class="side" id="cr-side"></aside>
   <div class="pane">
@@ -739,12 +783,12 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
       <details class="more"><summary>Podrobnosti</summary><div class="more-in">
       <div class="tbl"><table>
         <tr><th>Část</th><th>K čemu slouží</th></tr>
-        <tr><td><span class="num">1</span>Levé menu</td><td>Přepínání stránek: Hlavní nabídka, Volitelné mody, Textury a vegetace, Mod Organizer, Uložené hry, ModDB a dole Nastavení.</td></tr>
+        <tr><td><span class="num">1</span>Levé menu</td><td>Přepínání stránek: Hlavní nabídka, Novinky, Volitelné mody, Textury a vegetace, Mod Organizer, Uložené hry a dole Nastavení.</td></tr>
         <tr><td><span class="num">2</span>Profil</td><td>Jaký profil hraješ (hlavní nebo vlastní) a jakou vegetaci. <b>ZMĚNIT</b> tě vezme k výběru profilu.</td></tr>
         <tr><td><span class="num">3</span>Hlavní tlačítko a ⋮</td><td>Ukazuje, co je potřeba: NAINSTALOVAT, AKTUALIZOVAT nebo HRÁT. Tři tečky otevřou možnosti spuštění (hra jednoho hráče nebo COOP, Hrát bez aktualizace…). Nad tím <b>POKRAČOVAT</b> – hra se spustí rovnou s posledním savem.</td></tr>
-        <tr><td><span class="num">4</span>Ikony</td><td>Discord · Mod Organizer 2 · složka hry · logy · Sestava (sdílení a zálohy).</td></tr>
-        <tr><td><span class="num">5</span>Novinky</td><td>Co je nového. <span class="btn gray">VÍCE</span> otevře celý seznam změn.</td></tr>
-        <tr><td><span class="num">6</span>Aktualizace</td><td>Co launcher právě dělá, kolik aktualizací čeká, kontrola nových verzí a <b>Správa stahování</b>.</td></tr>
+        <tr><td><span class="num">4</span>Ikony</td><td>Discord · web Re:Zone · složka hry · logy · Sestava (sdílení a zálohy).</td></tr>
+        <tr><td><span class="num">5</span>Novinky</td><td>Poslední novinka s obrázkem. <span class="btn gray">VÍCE</span> otevře celou novinku, starší najdeš na stránce <b>Novinky</b> v levém menu (stejné jako <a href="#novinky">Novinky na webu</a>).</td></tr>
+        <tr><td><span class="num">6</span>Aktualizace</td><td>Co launcher právě dělá, kolik aktualizací čeká, kontrola nových verzí, <b>Správa stahování</b> a přepínač <b>ONLINE / OFFLINE</b> (offline launcher nic nehledá ani nestahuje a spustí se hned).</td></tr>
         <tr><td><span class="num">7</span>Správa hry</td><td>Nová instalace, <b>NĚCO NEFUNGUJE?</b> (oprava souborů, shader cache, hra bez vlastních modů, balíček pro Discord, návrat na předchozí verzi modpacku, oprava launcheru) a odinstalace.</td></tr>
         <tr><td><span class="num">8</span>Spodní lišta</td><td>Stav a průběh stahování. Kliknutím otevřeš Správu stahování.</td></tr>
       </table></div>
@@ -934,20 +978,13 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
       <div class="tbl"><table>
         <tr><th>Záložka</th><th>Co v ní najdeš</th></tr>
         <tr><td><b>HRA</b></td><td>Renderer, stíny, režim ladění, přednačítání zvuků, AVX, zavření launcheru po spuštění.</td></tr>
-        <tr><td><b>MODPACK</b></td><td>Složka modpacku a stažených souborů, výchozí nastavení (doporučený user.ltx a MCM), Sestava a <b>instalační balíček</b> – stažené archivy na flashku pro kamaráda s pomalým internetem.</td></tr>
-        <tr><td><b>MODDED EXES</b></td><td>Opravené spouštěcí soubory hry a instalace <b>ReZone FSR</b> (viz níže).</td></tr>
+        <tr><td><b>MODPACK</b></td><td>Složka modpacku a stažených souborů, výchozí nastavení (doporučený user.ltx a MCM), Sestava.</td></tr>
+        <tr><td><b>MODDED EXES</b></td><td>Opravené spouštěcí soubory hry a odinstalace staršího <b>ReZone FSR</b> (viz níže).</td></tr>
         <tr><td><b>COOP</b></td><td>Verze COOP: AVX nebo Bez AVX.</td></tr>
         <tr><td><b>ZDROJE</b></td><td>Odkud launcher stahuje. Běžně tu nic měnit nemusíš.</td></tr>
       </table></div>
-      <h3>ReZone FSR (DX12, FSR 3 a frame generation)</h3>
-      <p>V <span class="path">Nastavení › MODDED EXES</span> nainstaluješ jedním kliknutím DX12 verzi hry s AMD FSR 3 a frame generation. Launcher stáhne potřebné soubory, zazálohuje tvoje původní exes, db0, mody a nastavení videa, přidá spouštěč „Anomaly (DX12 + FSR)“ a nastaví video. Dvě varianty:</p>
-      <div class="tbl"><table>
-        <tr><th>Varianta</th><th>Co dostaneš</th></tr>
-        <tr><td><b>S bodycam</b></td><td>Balíček ReZone FSR: bodycam shadery a 6 modů FSR v Mod Organizeru. Jen AMD FSR 3, bez DLSS. Funguje na grafikách AMD, NVIDIA i Intel.</td></tr>
-        <tr><td><b>Bez bodycam</b></td><td>Čisté DX12 exes s kompatibilním patchem jako jeden mód. Ve hře volba upscaleru Vypnuto / NVIDIA DLSS / AMD FSR 3 (DLSS jen na NVIDIA RTX). Po instalaci v MCM vypni TAA ve Screen Space Shaders.</td></tr>
-      </table></div>
-      <p>Potřebuješ grafiku s DirectX 12 a procesor s AVX2. Ve hře pak <span class="path">Nastavení › Video</span>: upscaler FSR 3, frame generation FSR 2x. První spuštění trvá déle, staví se shadery. U NVIDIA vypni v ovladači Smooth Motion.</p>
-      <div class="box warn"><b class="t">FSR a COOP</b>ReZone FSR není kompatibilní s COOP (xrRazom) – mění engine, db0 a shadery. Dokud je nainstalované, COOP se nespustí. Před hraním COOP ho odinstaluj tlačítkem <span class="btn gray">Odinstalovat FSR</span> (vrátí původní soubory i nastavení) a po hraní ho můžeš jedním kliknutím nainstalovat znovu.</div>
+      <h3>ReZone FSR</h3>
+      <p>Instalace ReZone FSR (DX12 exes) z launcheru byla odebrána. Kdo ji má z dřívějška, najde v <span class="path">Nastavení › MODDED EXES</span> tlačítko <span class="btn gray">Odinstalovat FSR</span> – vrátí původní exes, db0, mody i nastavení videa. S nainstalovaným FSR se nespustí COOP.</p>
       <p>Nastavení samotné hry a modů je ve hře v MCM – viz další část.</p>
       </div></details>
     </section>
@@ -1882,7 +1919,7 @@ var FIRST = { info: 'rezone', install: 'start', guide: 'prehled' };
 var last = null;
 function show(view) {
   var isDoc = view === 'info' || view === 'install' || view === 'guide';
-  guide.hidden = !isDoc; $('#view-db').hidden = view !== 'db'; $('#view-craft').hidden = view !== 'craft';
+  guide.hidden = !isDoc; $('#view-db').hidden = view !== 'db'; $('#view-craft').hidden = view !== 'craft'; $('#view-news').hidden = view !== 'news';
   if (isDoc) {
     [].forEach.call(main.children, function (el) { el.hidden = el.dataset.v !== 'all' && el.dataset.v !== view; });
     [].forEach.call(toc.children, function (el) { el.hidden = el.dataset.v !== 'all' && el.dataset.v !== view; });
@@ -1891,11 +1928,97 @@ function show(view) {
   document.body.dataset.view = view;
   [].forEach.call(document.querySelectorAll('.ab-tabs a'), function (a) { a.classList.toggle('on', a.dataset.view === view || (view === 'craft' && a.dataset.view === 'db')); });
 }
+
+// ---------- novinky (ReZone/novinky.md z repozitare launcheru, stejne jako v launcheru) ----------
+var NEWS = { items: null, err: false, loading: false };
+var NEWS_RAW = 'https://raw.githubusercontent.com/AlzHighMr/ReZone/main/';
+function newsParse(text) {
+  var out = [], meta = false;
+  String(text).replace(/^\uFEFF/, '').split(/\r?\n/).forEach(function (line) {
+    var t = line.replace(/\s+$/, ''), m;
+    if ((m = /^# (.*)$/.exec(t))) { out.push({ title: m[1].trim(), date: '', image: '', links: [], body: [] }); meta = true; return; }
+    var it = out[out.length - 1]; if (!it) return;
+    if (meta) {
+      if (!t.trim()) return;
+      var kv = /^([^:]+):\s*(.*)$/.exec(t), k = kv ? kv[1].trim().toLowerCase() : '';
+      if (k === 'datum' || k === 'date') { it.date = kv[2].trim(); return; }
+      if (k === 'obrázek' || k === 'obrazek' || k === 'image') { it.image = kv[2].trim(); return; }
+      if (k === 'odkazy' || k === 'links') {
+        it.links = kv[2].split(',').map(function (p) { var q = p.split('|'); return q.length > 1 && /^https?:/.test(q.slice(1).join('|').trim()) ? [q[0].trim(), q.slice(1).join('|').trim()] : null; }).filter(Boolean);
+        return;
+      }
+      meta = false;
+    }
+    it.body.push(t);
+  });
+  out.forEach(function (it) {
+    var s = [];
+    for (var i = 0; i < it.body.length; i++) {
+      var l = it.body[i].trim();
+      if (!l) { if (s.length) break; continue; }
+      if (/^#/.test(l)) { if (s.length) break; continue; }
+      s.push(l.replace(/^[-*]\s+/, '• ').replace(/\*\*/g, ''));
+      if (s.length >= 4) break;
+    }
+    it.summary = s.join('\n');
+  });
+  return out;
+}
+function newsImg(i) { i = String(i || '').trim(); return !i ? '' : /^https?:\/\//.test(i) ? i : NEWS_RAW + i.replace(/^\/+/, ''); }
+function newsInline(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+function newsBody(lines) {
+  var out = [], list = false;
+  lines.forEach(function (raw) {
+    var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l);
+    if (li) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + newsInline(li[1]) + '</li>'); return; }
+    if (list) { out.push('</ul>'); list = false; }
+    if (h) out.push('<h4>' + newsInline(h[1]) + '</h4>');
+    else if (l) out.push('<p>' + newsInline(l) + '</p>');
+  });
+  if (list) out.push('</ul>');
+  return out.join('');
+}
+function newsBg(u) { return u ? ' style="background-image:url(&quot;' + esc(u) + '&quot;)"' : ''; }
+function newsLoad() {
+  if (NEWS.items || NEWS.loading) return;
+  NEWS.loading = true;
+  var get = function (f) { return fetch(NEWS_RAW + 'ReZone/' + f + '?t=' + Date.now()).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }); };
+  get('novinky.md').then(function (t) { if (t.indexOf('# ') < 0) throw new Error('prazdne'); return t; })
+    .catch(function () { return get('changelog.md'); })
+    .then(function (t) { NEWS.items = newsParse(t); }, function () { NEWS.err = true; })
+    .then(function () { NEWS.loading = false; if (document.body.dataset.view === 'news') newsRender((decodeURIComponent(location.hash.slice(1)).split('/'))[1]); });
+}
+function newsRender(n) {
+  var root = $('#news-root');
+  if (!NEWS.items) {
+    root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div><p class="nw-msg">' + (NEWS.err ? 'Novinky se nepodařilo načíst. Zkus to později nebo se podívej na Discord.' : 'Načítám novinky…') + '</p>';
+    newsLoad(); return;
+  }
+  var items = NEWS.items, i = n == null || n === '' ? -1 : parseInt(n, 10) - 1;
+  if (i >= 0 && items[i]) {
+    var a = items[i], img = newsImg(a.image);
+    root.innerHTML = '<div class="nw-head"><a class="nw-back" href="#novinky">‹ Všechny novinky</a></div><article class="nw-art">' +
+      (img ? '<div class="nw-banner"' + newsBg(img) + '></div>' : '') +
+      '<div class="nw-title"><h3>' + esc(a.title) + '</h3><span class="nw-date">' + esc(a.date) + '</span></div>' +
+      (a.links.length ? '<div class="nw-links">' + a.links.map(function (l) { return '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + ' ↗</a>'; }).join('') + '</div>' : '') +
+      '<div class="nw-body">' + newsBody(a.body) + '</div>' +
+      '<div class="nw-nav">' + (items[i + 1] ? '<a href="#novinky/' + (i + 2) + '">‹ Starší</a>' : '') + (i > 0 ? '<a href="#novinky/' + i + '">Novější ›</a>' : '') + '</div></article>';
+    return;
+  }
+  if (!items.length) { root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div><p class="nw-msg">Zatím žádné novinky.</p>'; return; }
+  var f = items[0];
+  root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div>' +
+    '<a class="nw-hero" href="#novinky/1"' + newsBg(newsImg(f.image)) + '><div class="in"><h3>' + esc(f.title) + '</h3><span class="nw-date">' + esc(f.date) + '</span><p>' + esc(f.summary) + '</p><span class="nw-more">Více</span></div></a>' +
+    (items.length > 1 ? '<div class="nw-grid">' + items.slice(1).map(function (a, k) {
+      return '<a class="nw-card" href="#novinky/' + (k + 2) + '"><div class="im"' + newsBg(newsImg(a.image)) + '></div><div class="tx"><h4>' + esc(a.title) + '</h4><span class="nw-date">' + esc(a.date) + '</span><p>' + esc(a.summary.replace(/\n/g, ' ')) + '</p></div></a>';
+    }).join('') + '</div>' : '');
+}
 function toTop() { var y = mast.offsetHeight; if (window.scrollY > y) window.scrollTo(0, y); }
 function route() {
   var h = decodeURIComponent(location.hash.slice(1));
   var view, el = null;
-  if (/^db(\/|$)/.test(h)) view = 'db';
+  if (/^novinky(\/|$)/.test(h)) view = 'news';
+  else if (/^db(\/|$)/.test(h)) view = 'db';
   else if (/^craft(\/|$)/.test(h)) view = 'craft';
   else { el = h && document.getElementById(h); var b = el && el.closest('[data-v]'); view = (b && b.dataset.v !== 'all') ? b.dataset.v : 'info'; }
   var changed = view !== last; last = view;
@@ -1909,7 +2032,8 @@ function route() {
     dbTabs('craft');
     var ct = cr.tab && DB.tabs.filter(function (t) { return t[0] === cr.tab; })[0];
     crumb('#cr-crumb', ct ? [['Databáze', '#db'], ['Výroba', '#craft'], [ct[1]]] : [['Databáze', '#db'], ['Výroba']]);
-  } else if (el && h !== FIRST[view]) { setTimeout(function () { el.scrollIntoView(); }, 0); }
+  } else if (view === 'news') { newsRender(h.split('/')[1]); toTop(); }
+  else if (el && h !== FIRST[view]) { setTimeout(function () { el.scrollIntoView(); }, 0); }
   else if (changed || el) toTop();
 }
 window.addEventListener('hashchange', function () { if (!$('#idlg').hidden) closeDetail(); route(); });
