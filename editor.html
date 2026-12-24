@@ -221,7 +221,11 @@ details.adv > .in { padding: 0 14px 14px; }
 .nx-hero .d, .nx-det .d { font: 600 11px/1 var(--mono); color: var(--muted); }
 .nx-hero p { white-space: pre-line; color: #e6e3dc; font-size: 14px; line-height: 1.45; margin: 10px 0 14px; }
 .nx-hero .more { display: inline-block; border: 1px solid var(--amber); color: var(--amber); padding: 7px 34px; font: 700 13px/1 var(--cond); letter-spacing: .12em; }
-.nx-det .ban { aspect-ratio: 3 / 1; background: #161616 center / cover no-repeat; border: 1px solid #2a2a2a; margin-bottom: 10px; }
+.nx-det .ban { background: #0d0d0d; border: 1px solid #2a2a2a; margin-bottom: 10px; }
+.nx-det .ban img { display: block; width: 100%; height: auto; }
+.nx-det figure { margin: 14px 0; }
+.nx-det figure img { display: block; max-width: 100%; height: auto; border: 1px solid #2a2a2a; }
+.nx-det figcaption { margin: 5px 0 0; font-size: 13px; color: var(--muted); }
 .nx-det .tt { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .nx-det h3 { font: 700 24px/1.05 var(--cond); text-transform: uppercase; margin: 0; color: #f0efe9; }
 .nx-det .ln { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 0; }
@@ -672,8 +676,8 @@ details.adv > .in { padding: 0 14px 14px; }
     var s = [];
     String(body || '').split('\n').some(function (l) {
       l = l.trim();
-      if (!l) return s.length > 0;
-      if (/^#/.test(l)) return s.length > 0;
+      if (!l || /^#/.test(l) || /^!\[/.test(l)) return s.length > 0;
+      if (/^[-*]$/.test(l)) return false;
       s.push(l.replace(/^[-*]\s+/, '• ').replace(/\*\*/g, ''));
       return s.length >= 4;
     });
@@ -689,10 +693,12 @@ details.adv > .in { padding: 0 14px 14px; }
   function nxRender(body) {
     var out = [], list = false;
     String(body || '').split('\n').forEach(function (raw) {
-      var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l);
+      var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l), im = /^!\[([^\]]*)\]\(\s*([^()\s]+)\s*\)$/.exec(l);
+      if (/^[-*]$/.test(l)) return;
       if (li) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + nxInline(li[1]) + '</li>'); return; }
       if (list) { out.push('</ul>'); list = false; }
-      if (h) out.push('<h4>' + nxInline(h[1]) + '</h4>'); else if (l) out.push('<p>' + nxInline(l) + '</p>');
+      if (im) out.push('<figure><img src="' + esc(nxImg(im[2])) + '" alt="">' + (im[1].trim() ? '<figcaption>' + nxInline(im[1].trim()) + '</figcaption>' : '') + '</figure>');
+      else if (h) out.push('<h4>' + nxInline(h[1]) + '</h4>'); else if (l) out.push('<p>' + nxInline(l) + '</p>');
     });
     if (list) out.push('</ul>');
     return out.join('');
@@ -705,7 +711,7 @@ details.adv > .in { padding: 0 14px 14px; }
     var img = nxImg(it.image), top = NX.sel === 0;
     p.innerHTML = '<div class="lbl">' + (top ? 'Hlavní stránka launcheru' : 'Karta v seznamu novinek') + '</div>' +
       '<div class="nx-hero" style="' + esc(nxBg(img)) + '"><div class="in"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="d">' + esc(it.date) + '</span><p>' + esc(nxSummary(it.body)) + '</p><span class="more">VÍCE</span></div></div>' +
-      '<div class="lbl">Stránka novinky</div><div class="nx-det">' + (img ? '<div class="ban" style="' + esc(nxBg(img)) + '"></div>' : '') +
+      '<div class="lbl">Stránka novinky</div><div class="nx-det">' + (img ? '<div class="ban"><img src="' + esc(img) + '" alt=""></div>' : '') +
       '<div class="tt"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="d">' + esc(it.date) + '</span></div>' +
       (it.links.some(function (l) { return l.url; }) ? '<div class="ln">' + it.links.filter(function (l) { return l.url; }).map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name || l.url) + '</a>'; }).join('') + '</div>' : '') +
       '<div class="bd">' + (nxRender(it.body) || '<p class="hint">Bez textu.</p>') + '</div></div>';

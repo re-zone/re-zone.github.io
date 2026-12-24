@@ -466,7 +466,7 @@
 
   // ---------- NOVINKY (ReZone/novinky.md v repozitari launcheru; stejny format cte launcher, web i editor) ----------
   var NPATH = 'ReZone/novinky.md', NBASE = '/repos/' + S.data + '/contents/';
-  var NW = { blobs: {}, fresh: false, form: null };
+  var NW = { fresh: false, form: null };
 
   function b64enc(t) { var u = new TextEncoder().encode(t), s = ''; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
   function b64dec(b) { var s = atob(String(b || '').replace(/\s+/g, '')), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new TextDecoder('utf-8').decode(u); }
@@ -502,6 +502,7 @@
     out.forEach(function (it) { while (it.body.length && !it.body[it.body.length - 1].trim()) it.body.pop(); it.body = it.body.join('\n'); });
     return out;
   }
+  var NIMG = /^!\[([^\]]*)\]\(\s*([^()\s]+)\s*\)$/;
   function nLine(v) { return String(v || '').replace(/[\r\n]+/g, ' ').trim(); }
   function nBody(b) { return String(b || '').replace(/\r\n/g, '\n').replace(/^# /gm, '## ').replace(/\s+$/, ''); }
   function nText(items) {
@@ -520,7 +521,8 @@
     var s = [];
     String(body || '').split('\n').some(function (l) {
       l = l.trim();
-      if (!l || /^#/.test(l)) return s.length > 0;
+      if (!l || /^#/.test(l) || /^!\[/.test(l)) return s.length > 0;
+      if (/^[-*]$/.test(l)) return false;
       s.push(l.replace(/^[-*]\s+/, '• ').replace(/\*\*/g, ''));
       return s.length >= 4;
     });
@@ -530,6 +532,9 @@
   function nErrors(it) {
     if (!nLine(it.title)) return 'Chybí nadpis.';
     if (!nBody(it.body).trim()) return 'Chybí text.';
+    if (/!\[Nahrávám/.test(it.body)) return 'Obrázek se ještě nahrává.';
+    var bad = it.body.split('\n').filter(function (l) { l = l.trim(); return /^!\[/.test(l) && !NIMG.test(l); })[0];
+    if (bad) return 'Řádek s obrázkem není celý: ' + bad.trim().slice(0, 60);
     if (it.image && !/^https?:\/\//.test(it.image) && !/\.(jpe?g|png|webp)$/i.test(it.image)) return 'Obrázek musí být .jpg, .png nebo .webp.';
     for (var i = 0; i < it.links.length; i++) {
       var l = it.links[i];
@@ -565,26 +570,33 @@
     var h = r.at >= 0 ? '#novinky/' + (r.at + 1) : '#novinky';
     if (location.hash !== h) location.hash = h;
   }
-  function nDone(text) { dialog('<h3>Uloženo</h3><p>' + text + ' Na webu ji ostatní uvidí do několika minut, v launcheru při další kontrole aktualizací.</p>', [{ label: 'OK', pri: true, value: true }]); }
+  function nToast(title, text) {
+    document.querySelectorAll('.nw-toast').forEach(function (x) { x.remove(); });
+    var t = nel('div', 'nw-toast', [nel('b', '', [title]), nel('span', '', [text])]);
+    t.setAttribute('data-rzed', '1'); t.setAttribute('role', 'status'); t.addEventListener('click', function () { t.remove(); });
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 8000);
+  }
 
   var ncss = document.createElement('style');
   ncss.textContent =
     '.nw-ed{font:600 14px/1 var(--body,sans-serif);background:#2a2418;color:var(--amber,#e0a43a);border:1px solid #5a4a26;border-radius:4px;padding:8px 12px;cursor:pointer}' +
     '.nw-ed:hover{background:#3a3020}' +
     '.nw-head .nw-edbar{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}' +
+    '.nw-toast{position:fixed;right:20px;bottom:20px;z-index:10001;max-width:380px;background:#1d2124;border:1px solid #2f3539;border-left:4px solid var(--amber,#e0a43a);border-radius:6px;padding:12px 16px;color:#d9dcd6;font:15px/1.45 var(--body,sans-serif);box-shadow:0 10px 30px #000a;cursor:pointer}.nw-toast b{display:block;color:#fff}' +
     '.nw-card,.nw-hero{position:relative}.nw-card>.nw-ed,.nw-hero>.nw-ed{position:absolute;right:10px;top:10px;z-index:2}' +
-    '.rzed-nw{align-items:stretch}.rzed-nw>div{max-width:1360px;max-height:none;padding:0;display:flex;flex-direction:column;overflow:hidden}' +
+    '.rzed-nw{align-items:stretch;padding:0}.rzed-nw>div{max-width:none;max-height:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;overflow:hidden}' +
+    '.rzed-nw .fm{display:flex;flex-direction:column}.rzed-nw .fm>*{flex:none}.rzed-nw .hint{font-size:13.5px;line-height:1.45;color:#9aa29c;margin:0 0 6px}.rzed-nw .hint code{color:var(--amber,#e0a43a);font:13px var(--mono,monospace)}.rzed-nw textarea.drop{border-color:var(--amber,#e0a43a)}' +
     '.rzed-nw .hd,.rzed-nw .ft{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid #2f3539}.rzed-nw .hd h3{margin:0;flex:1}' +
     '.rzed-nw .ft{border-bottom:0;border-top:1px solid #2f3539}.rzed-nw .ft .msg{flex:1;min-width:160px;font-size:14px;color:#9aa29c}.rzed-nw .ft .msg.err{color:#ff8a70}.rzed-nw .ft{justify-content:flex-end}.rzed-nw .ft .msg:empty{display:none}' +
     '.rzed-nw .md{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rzed-nw .md>*{overflow:auto;padding:16px 20px;min-width:0}.rzed-nw .md>.pv{background:#101010;border-left:1px solid #2f3539}' +
     '.rzed-nw label{display:block;margin:0 0 12px}.rzed-nw label>span,.rzed-nw .lb{display:block;font-size:14px;color:#b9bdb7;margin:0 0 4px}' +
     '.rzed-nw select{background:#15181a;color:#d9dcd6;border:1px solid #2f3539;border-radius:4px;padding:8px;font:14px/1.4 var(--body,sans-serif);width:100%}' +
     '.rzed-nw .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rzed-nw .up{display:flex;gap:8px}.rzed-nw .lk{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:6px;margin:0 0 6px}' +
-    '.rzed-nw textarea{min-height:320px;resize:vertical;font:15px/1.5 var(--mono,monospace)}.rzed-nw .tb{display:flex;gap:6px;margin:0 0 6px;flex-wrap:wrap}' +
+    '.rzed-nw .fm textarea{flex:1 0 320px;resize:none;font:15px/1.5 var(--mono,monospace)}.rzed-nw .tb{display:flex;gap:6px;margin:0 0 6px;flex-wrap:wrap}' +
     '.rzed-nw button{font:600 14px/1 var(--body,sans-serif);background:#232829;color:#d9dcd6;border:1px solid #2f3539;border-radius:5px;padding:9px 13px;cursor:pointer;white-space:nowrap}.rzed-nw button:hover{border-color:var(--amber,#e0a43a)}.rzed-nw button:disabled{opacity:.5;cursor:default}' +
     '.rzed-nw button.pri{background:var(--amber,#e0a43a);color:#1a1a1a;border-color:var(--amber,#e0a43a)}.rzed-nw button.del{color:#ff8a70}' +
-    '.rzed-nw .nw-hero{min-height:200px}.rzed-nw .nw-hero .in{padding:20px 22px}.rzed-nw .nw-hero h3{font-size:26px}.rzed-nw .nw-hero p{font-size:15px;margin:10px 0 0}.rzed-nw .nw-title h3{font-size:26px}' +
-    '@media(max-width:900px){.rzed-nw{padding:0}.rzed-nw .md{display:block;overflow:auto}.rzed-nw .md>*{overflow:visible}.rzed-nw .md>.pv{border-left:0;border-top:1px solid #2f3539}.rzed-nw .lk{grid-template-columns:1fr auto}.rzed-nw .lk input:nth-child(2){grid-column:1/-1;grid-row:2}}';
+    '.rzed-nw .nw-hero .in{padding:20px 22px}.rzed-nw .nw-hero h3{font-size:26px}.rzed-nw .nw-hero p{font-size:15px;margin:10px 0 0}.rzed-nw .nw-title h3{font-size:26px}' +
+    '@media(max-width:900px){.rzed-nw .md{display:block;overflow:auto}.rzed-nw .md>*{overflow:visible}.rzed-nw .md>.pv{border-left:0;border-top:1px solid #2f3539}.rzed-nw .lk{grid-template-columns:1fr auto}.rzed-nw .lk input:nth-child(2){grid-column:1/-1;grid-row:2}}';
   document.head.appendChild(ncss);
 
   function nel(tag, cls, kids) {
@@ -595,8 +607,35 @@
   function nBtn(label, cls, fn, title) { var b = nel('button', cls, [label]); b.type = 'button'; if (title) b.title = title; b.addEventListener('click', fn); return b; }
   function nInput(v, ph, fn) { var i = nel('input'); i.type = 'text'; i.value = v || ''; i.placeholder = ph || ''; i.addEventListener('input', function () { fn(i.value); }); return i; }
   function nField(label, node) { return nel('label', '', [nel('span', '', [label]), node]); }
-  function nImg(i) { return NW.blobs[i] || window.RZNEWS.img(i); }
-  function nBg(n, u) { n.style.backgroundImage = u ? 'url("' + u.replace(/["\\\n]/g, encodeURIComponent) + '")' : ''; }
+  // prekresli nahled a necha v nem uz nactene obrazky, aby pri psani neblikaly
+  function nSet(box, html) {
+    var t = document.createElement('template'), old = {}; t.innerHTML = html;
+    box.querySelectorAll('img').forEach(function (i) { var s = i.getAttribute('src'); (old[s] = old[s] || []).push(i); });
+    t.content.querySelectorAll('img').forEach(function (i) { var l = old[i.getAttribute('src')]; if (l && l.length) { l[0].alt = i.alt; i.replaceWith(l.shift()); } });
+    box.replaceChildren(t.content);
+  }
+  // velke snimky obrazovky se pred nahranim zmensi, at je hraci nestahuji zbytecne
+  function nShrink(f) {
+    if (f.size <= 2 * 1048576 || !window.createImageBitmap) return Promise.resolve(f);
+    return createImageBitmap(f).then(function (b) {
+      var k = Math.min(1, 1920 / b.width), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+      var x = c.getContext('2d'); x.fillStyle = '#101010'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height);
+      return new Promise(function (res) { c.toBlob(function (o) { res(o && o.size < f.size ? new File([o], (f.name || 'obrazek').replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' }) : f); }, 'image/jpeg', 0.9); });
+    }).catch(function () { return f; });
+  }
+  var nCount = 0;
+  function nUpload(file) {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return Promise.reject(new Error('Obrázek musí být .jpg, .png nebo .webp.'));
+    return nShrink(file).then(function (f) {
+      if (f.size > 5 * 1048576) throw new Error('Obrázek je větší než 5 MB – zmenši ho, hráči ho stahují.');
+      var d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; }, ext = f.type === 'image/png' ? '.png' : f.type === 'image/webp' ? '.webp' : '.jpg';
+      var name = (f.name || 'obrazek').toLowerCase().replace(/\.[^.]*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'obrazek';
+      var path = 'ReZone/novinky/' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + (nCount++ ? '-' + nCount : '') + '-' + name + ext;
+      return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = function () { rej(new Error('Obrázek nejde přečíst.')); }; r.readAsDataURL(f); })
+        .then(function (b) { return api(NBASE + path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Web: obrázek novinky ' + name + ext, content: b, branch: S.branch }) }); })
+        .then(function () { window.RZNEWS.local[path] = URL.createObjectURL(f); return path; });
+    });
+  }
 
   // idx: -1 = nova novinka
   function nOpen(idx) {
@@ -623,16 +662,16 @@
   function nForm(items, at) {
     var isNew = at < 0, key = isNew ? '' : nKey(items[at]);
     var it = isNew ? { title: '', date: nToday(), image: '', links: [], body: '' } : JSON.parse(JSON.stringify(items[at]));
-    var start = JSON.stringify(it), pos = isNew ? 0 : at, pos0 = pos, busy = false;
+    var start = JSON.stringify(it), pos = isNew ? 0 : at, pos0 = pos, busy = 0;
     var dirty = function () { return JSON.stringify(it) !== start || pos !== pos0; };
 
     var hero = nel('div', 'nw-hero'), art = nel('div', 'nw-art');
     var draw = function () {
-      var u = nImg(it.image);
-      hero.innerHTML = '<div class="in"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="nw-date">' + esc(it.date) + '</span><p>' + esc(nSummary(it.body)) + '</p></div>'; nBg(hero, u);
-      art.innerHTML = '<div class="nw-title"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="nw-date">' + esc(it.date) + '</span></div>' +
+      hero.className = 'nw-hero' + (it.image ? '' : ' noimg');
+      nSet(hero, (it.image ? '<div class="im">' + window.RZNEWS.pic(window.RZNEWS.img(it.image)) + '</div>' : '') + '<div class="in"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="nw-date">' + esc(it.date) + '</span><p>' + esc(nSummary(it.body)) + '</p></div>');
+      nSet(art, (it.image ? '<div class="nw-banner">' + window.RZNEWS.pic(window.RZNEWS.img(it.image)) + '</div>' : '') + '<div class="nw-title"><h3>' + esc(it.title || 'Bez nadpisu') + '</h3><span class="nw-date">' + esc(it.date) + '</span></div>' +
         '<div class="nw-links">' + it.links.filter(function (l) { return /^https?:\/\//.test(l.url); }).map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name || l.url) + ' ↗</a>'; }).join('') + '</div>' +
-        '<div class="nw-body">' + window.RZNEWS.body(nBody(it.body).split('\n')) + '</div>';
+        '<div class="nw-body">' + window.RZNEWS.body(nBody(it.body).split('\n')) + '</div>');
     };
 
     var msg = nel('span', 'msg');
@@ -643,15 +682,9 @@
     var up = nBtn('Nahrát…', '', function () { file.click(); }, 'Nahraje obrázek z počítače na GitHub');
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; file.value = ''; if (!f) return;
-      if (f.size > 5 * 1048576) { say('Obrázek je větší než 5 MB – zmenši ho, hráči ho stahují.', true); return; }
-      busy = true; sync(); say('Nahrávám obrázek…');
-      var d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
-      var name = f.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.]+/g, '-').replace(/^-|-$/g, '') || 'obrazek.jpg';
-      var path = 'ReZone/novinky/' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '-' + name;
-      new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = function () { rej(new Error('Obrázek nejde přečíst.')); }; r.readAsDataURL(f); })
-        .then(function (b) { return api(NBASE + path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Web: obrázek novinky ' + f.name, content: b, branch: S.branch }) }); })
-        .then(function () { NW.blobs[path] = URL.createObjectURL(f); it.image = path; img.value = path; draw(); say('Obrázek je nahraný. Ulož novinku, ať se použije.'); }, function (e) { say(nFriendly(e), true); })
-        .then(function () { busy = false; sync(); });
+      busy++; sync(); say('Nahrávám obrázek…');
+      nUpload(f).then(function (path) { it.image = path; img.value = path; draw(); say('Obrázek je nahraný. Ulož novinku, ať se použije.'); }, function (e) { say(nFriendly(e), true); })
+        .then(function () { busy--; sync(); });
     });
 
     var links = nel('div');
@@ -667,7 +700,7 @@
     drawLinks();
 
     var ta = nel('textarea'); ta.value = it.body; ta.spellcheck = true;
-    ta.addEventListener('input', function () { it.body = ta.value; draw(); });
+    ta.addEventListener('input', function () { it.body = ta.value; if (/\berr\b/.test(msg.className)) say(''); draw(); });
     var put = function (a, b, t, s, e) { ta.focus(); ta.setSelectionRange(a, b); if (!(t ? document.execCommand('insertText', false, t) : document.execCommand('delete'))) ta.setRangeText(t, a, b, 'end'); ta.setSelectionRange(s, e); it.body = ta.value; draw(); };
     var bold = function () {
       var a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, x = v.slice(a, b);
@@ -688,20 +721,59 @@
       if (!m[2].trim()) put(s, c, '', s, s); else put(c, c, '\n' + m[1], c + 3, c + 3);
     });
 
+    // obrazek do textu: na misto kurzoru se vlozi radek ![popisek](cesta)
+    var swap = function (from, to) {
+      var k = ta.value.indexOf(from); if (k < 0) return false;
+      var a = ta.selectionStart, b = ta.selectionEnd, d = to.length - from.length, mv = function (x) { return x <= k ? x : x >= k + from.length ? x + d : k + to.length; };
+      ta.setRangeText(to, k, k + from.length, 'preserve'); ta.setSelectionRange(mv(a), mv(b)); it.body = ta.value; draw(); return true;
+    };
+    var insert = function (row) {
+      var v = ta.value, a = ta.selectionEnd, e = v.indexOf('\n', a); if (e < 0) e = v.length;
+      var s = v.lastIndexOf('\n', a - 1) + 1, empty = !v.slice(s, e).trim(), pre = empty ? '' : '\n\n', x = empty ? s : e;
+      if (empty && s > 0 && v.slice(0, s).replace(/\n$/, '').split('\n').pop().trim()) pre = '\n';
+      var post = v.slice(e, e + 2) === '\n\n' || !v.slice(e).trim() ? (v.slice(e).trim() ? '' : '\n\n') : '\n';
+      put(x, e, pre + row + post, x + (pre + row + post).length, x + (pre + row + post).length);
+    };
+    var addPics = function (files) {
+      files = [].slice.call(files || []).filter(function (f) { return /^image\//.test(f.type); });
+      files.reduce(function (p, f) {
+        var tag = '![Nahrávám obrázek ' + (++NW.n) + '…]()'; insert(tag); busy++; sync(); say('Nahrávám obrázek…');
+        return p.then(function () { return nUpload(f); }).then(function (path) {
+          if (swap(tag, '![](' + path + ')')) {
+            say('Obrázek je v textu. Mezi [ ] můžeš napsat popisek.');
+            var im = [].filter.call(art.querySelectorAll('.nw-fig img'), function (x) { return x.getAttribute('src') === window.RZNEWS.img(path); })[0], see = function () { im.scrollIntoView({ block: 'center' }); };
+            if (im) { if (im.complete) see(); else im.addEventListener('load', see, { once: true }); }
+          }
+          else say('Obrázek je nahraný, ale řádek pro něj v textu už není: ' + path);
+        }, function (e) { if (!swap(tag + '\n\n', '')) swap(tag, ''); say(nFriendly(e), true); }).then(function () { busy--; sync(); });
+      }, Promise.resolve());
+      return files.length;
+    };
+    NW.n = NW.n || 0;
+    var tfile = nel('input'); tfile.type = 'file'; tfile.accept = 'image/png,image/jpeg,image/webp'; tfile.multiple = true; tfile.hidden = true;
+    tfile.addEventListener('change', function () { var l = [].slice.call(tfile.files); tfile.value = ''; addPics(l); });
+    ta.addEventListener('paste', function (e) { var d = e.clipboardData; if (d && d.files && d.files.length && !d.getData('text/plain') && addPics(d.files)) e.preventDefault(); });
+    ta.addEventListener('dragover', function (e) { if (e.dataTransfer && [].indexOf.call(e.dataTransfer.types, 'Files') >= 0) { e.preventDefault(); ta.classList.add('drop'); } });
+    ta.addEventListener('dragleave', function () { ta.classList.remove('drop'); });
+    ta.addEventListener('drop', function (e) { ta.classList.remove('drop'); if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); addPics(e.dataTransfer.files); } });
+
     var total = items.length + (isNew ? 1 : 0), sel = nel('select');
     for (var i = 0; i < total; i++) { var o = nel('option', '', [(i + 1) + '.' + (i === 0 ? ' – nahoře (hlavní novinka)' : '')]); o.value = i; sel.appendChild(o); }
     sel.value = pos; sel.addEventListener('change', function () { pos = +sel.value; });
 
     var title = nInput(it.title, 'např. Re:Zone 1.2 – novinky z prosince', function (v) { it.title = v; draw(); });
-    var saveB = nBtn('Uložit na GitHub', 'pri', save), delB = isNew ? null : nBtn('Smazat novinku', 'del', del), backB = nBtn('Zrušit', '', close);
-    var sync = function () { [saveB, delB, up].forEach(function (b) { if (b) b.disabled = busy; }); };
+    var saveB = nBtn('Uložit na GitHub', 'pri', save), delB = isNew ? null : nBtn('Smazat novinku', 'del', del), backB = nBtn('Zrušit', '', close, 'Esc');
+    var sync = function () { [saveB, delB, up].forEach(function (b) { if (b) b.disabled = busy > 0; }); };
+    var help = nel('div', 'hint'); help.innerHTML = 'Obrázek do článku: klikni do textu, kam má přijít, a dej + Obrázek, Ctrl+V nebo ho sem přetáhni. V textu je jako řádek <code>![popisek](cesta)</code>, ten můžeš přesunout i smazat.';
     var form = nel('div', 'fm', [
       nField('Nadpis', title),
       nel('div', 'two', [nField('Datum', nInput(it.date, 'např. ' + nToday(), function (v) { it.date = v; draw(); })), nField('Pořadí v seznamu', sel)]),
-      nel('div', 'lb', ['Obrázek (široký, ideálně 1920×640, do 5 MB)']), nel('div', 'up', [img, up, file]), nel('div', 'lb'),
+      nel('div', 'lb', ['Hlavní obrázek (nahoře v článku a na kartě, ukáže se celý; nejlíp na šířku 16:9)']), nel('div', 'up', [img, up, file]), nel('div', 'lb'),
       nel('div', 'lb', ['Odkazy (nepovinné)']), links, nel('div', 'lb'),
       nel('div', 'lb', ['Text – první odstavec se ukáže jako shrnutí na kartě']),
-      nel('div', 'tb', [nBtn('Tučně', '', bold, 'Ctrl+B'), nBtn('Podnadpis', '', function () { lines('##'); }), nBtn('• Odrážky', '', function () { lines('-'); })]), ta]);
+      nel('div', 'tb', [nBtn('Tučně', '', bold, 'Ctrl+B'), nBtn('Podnadpis', '', function () { lines('##'); }), nBtn('• Odrážky', '', function () { lines('-'); }),
+        nBtn('+ Obrázek', '', function () { tfile.click(); }, 'Nahraje obrázek a vloží ho na místo kurzoru'), tfile]),
+      help, ta]);
     var ov = nel('div', 'rzed-dlg rzed-nw', [nel('div', '', [
       nel('div', 'hd', [nel('h3', '', [isNew ? 'Nová novinka' : 'Upravit novinku']), delB]),
       nel('div', 'md', [form, nel('div', 'pv', [nel('div', 'rzed-tag', ['Náhled']), nel('div', 'lb'), hero, art])]),
@@ -717,8 +789,8 @@
     document.addEventListener('keydown', esck);
 
     function run(change, message, text) {
-      busy = true; sync(); say('Ukládám…');
-      nCommit(change, message).then(function (r) { finish(); nShow(r); nDone(text); }, function (e) { busy = false; sync(); say(nFriendly(e), true); });
+      busy++; sync(); say('Ukládám…');
+      nCommit(change, message).then(function (r) { finish(); nShow(r); nToast('Uloženo', text + ' Na webu ji ostatní uvidí do několika minut, v launcheru při další kontrole aktualizací.'); }, function (e) { busy--; sync(); say(nFriendly(e), true); });
     }
     function save() {
       if (busy) return;
@@ -733,12 +805,12 @@
       if (busy) return;
       if (items.length < 2) { say('Poslední novinku smazat nejde – přidej nejdřív jinou.', true); return; }
       if (!confirm('Smazat novinku „' + nLine(items[at].title) + '“ z webu i launcheru?')) return;
-      busy = true; sync(); say('Mažu…');
+      busy++; sync(); say('Mažu…');
       nCommit(function (list) {
         var k = nFind(list, key); if (list.length < 2) throw new Error('Poslední novinku smazat nejde – přidej nejdřív jinou.');
         list.splice(k, 1); return -1;
-      }, 'Smazaná novinka: ' + nLine(items[at].title)).then(function (r) { finish(); nShow(r); dialog('<h3>Smazáno</h3><p>Novinka zmizí z webu do několika minut, z launcheru při další kontrole aktualizací.</p>', [{ label: 'OK', pri: true, value: true }]); },
-        function (e) { busy = false; sync(); say(nFriendly(e), true); });
+      }, 'Smazaná novinka: ' + nLine(items[at].title)).then(function (r) { finish(); nShow(r); nToast('Smazáno', 'Novinka zmizí z webu do několika minut, z launcheru při další kontrole aktualizací.'); },
+        function (e) { busy--; sync(); say(nFriendly(e), true); });
     }
   }
   window.addEventListener('beforeunload', function (e) { if (NW.dirty && NW.dirty()) { e.preventDefault(); e.returnValue = ''; } });

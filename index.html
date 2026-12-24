@@ -562,9 +562,11 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 .nw-head h2 { margin: 0; }
 .nw-back { font: 600 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); text-decoration: none; }
 .nw-back:hover { color: #fff; }
-.nw-hero { position: relative; display: block; min-height: 340px; border: 1px solid #2a2a2a; background: #161616 center / cover no-repeat; text-decoration: none; color: inherit; margin: 0 0 22px; }
-.nw-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #000e 0%, #000a 45%, #0002 100%); }
-.nw-hero .in { position: relative; max-width: 640px; padding: 40px 44px; }
+.nw-hero { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; border: 1px solid #2a2a2a; background: #0d0d0d; text-decoration: none; color: inherit; margin: 0 0 22px; }
+.nw-hero.noimg { grid-template-columns: minmax(0, 1fr); }
+.nw-hero .im { order: 2; min-width: 0; }
+.nw-hero .im img { display: block; width: 100%; height: auto; max-height: 560px; object-fit: contain; }
+.nw-hero .in { position: relative; padding: 34px 38px; min-width: 0; overflow-wrap: anywhere; }
 .nw-hero h3 { font: 700 40px/1.05 var(--display); text-transform: uppercase; color: var(--amber); margin: 0 0 6px; letter-spacing: .02em; }
 .nw-date { font: 600 12px/1 var(--mono); color: var(--muted); letter-spacing: .08em; }
 .nw-hero p { color: #e6e3dc; font-size: 17px; line-height: 1.5; margin: 16px 0 26px; white-space: pre-line; }
@@ -573,13 +575,16 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 .nw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .nw-card { display: block; border: 1px solid #2a2a2a; background: #151515; text-decoration: none; color: inherit; }
 .nw-card:hover { border-color: var(--amber); }
-.nw-card .im { aspect-ratio: 2 / 1; background: #1b1b1b center / cover no-repeat; }
+.nw-card .im { aspect-ratio: 16 / 9; background: #0d0d0d; }
+.nw-card .im img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .nw-card .tx { padding: 12px 14px 14px; }
 .nw-card h4 { font: 700 20px/1.1 var(--display); text-transform: uppercase; margin: 0 0 4px; color: #eee; }
 .nw-card:hover h4 { color: var(--amber); }
 .nw-card p { color: #bdb9b0; font-size: 14.5px; line-height: 1.45; margin: 8px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .nw-art { max-width: 960px; }
-.nw-banner { aspect-ratio: 3 / 1; background: #161616 center / cover no-repeat; border: 1px solid #2a2a2a; margin: 0 0 18px; }
+.nw-banner { background: #0d0d0d; border: 1px solid #2a2a2a; margin: 0 0 18px; }
+.nw-banner:empty { display: none; }
+.nw-banner img { display: block; width: 100%; height: auto; max-height: 90vh; object-fit: contain; }
 .nw-title { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid #2f2f2f; padding: 0 0 10px; }
 .nw-title h3 { font: 700 36px/1.05 var(--display); text-transform: uppercase; margin: 0; color: #f0efe9; }
 .nw-links { display: flex; flex-wrap: wrap; gap: 18px; margin: 10px 0 0; }
@@ -590,11 +595,14 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 .nw-body ul { margin: 8px 0 14px; padding-left: 22px; }
 .nw-body li { margin: 3px 0; }
 .nw-body b { color: #fff; }
+.nw-fig { margin: 20px 0; }
+.nw-fig img { display: block; max-width: 100%; height: auto; max-height: 90vh; border: 1px solid #2a2a2a; }
+.nw-fig figcaption { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
 .nw-nav { display: flex; gap: 12px; margin: 34px 0 0; }
 .nw-nav a { border: 1px solid #444; color: #ccc; padding: 10px 26px; text-decoration: none; font: 700 14px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
 .nw-nav a:hover { border-color: var(--amber); color: var(--amber); }
 .nw-msg { color: var(--muted); font-size: 16px; }
-@media (max-width: 900px) { .newsview { padding: 18px 16px 30px; margin-top: 12px; } .nw-hero .in { padding: 26px 22px; } .nw-hero h3 { font-size: 30px; } .nw-title h3 { font-size: 28px; } }
+@media (max-width: 900px) { .newsview { padding: 18px 16px 30px; margin-top: 12px; } .nw-hero { grid-template-columns: minmax(0, 1fr); } .nw-hero .im { order: 0; } .nw-hero .in { padding: 22px; } .nw-hero h3 { font-size: 30px; } .nw-title h3 { font-size: 28px; } }
 </style>
 <style>
 .nv-idl { margin: -4px 0 10px; font: 12.5px/1.4 "JetBrains Mono", Consolas, monospace; color: #96938b; }
@@ -1971,8 +1979,8 @@ function newsParse(text) {
     var s = [];
     for (var i = 0; i < it.body.length; i++) {
       var l = it.body[i].trim();
-      if (!l) { if (s.length) break; continue; }
-      if (/^#/.test(l)) { if (s.length) break; continue; }
+      if (!l || /^#/.test(l) || /^!\[/.test(l)) { if (s.length) break; continue; }
+      if (/^[-*]$/.test(l)) continue;
       s.push(l.replace(/^[-*]\s+/, '• ').replace(/\*\*/g, ''));
       if (s.length >= 4) break;
     }
@@ -1980,21 +1988,24 @@ function newsParse(text) {
   });
   return out;
 }
-function newsImg(i) { i = String(i || '').trim(); return !i ? '' : /^https?:\/\//.test(i) ? i : NEWS_RAW + i.replace(/^\/+/, ''); }
+var NEWS_LOCAL = {};       /* prave nahrane obrazky, nez je GitHub zacne rozdavat */
+function newsImg(i) { i = String(i || '').trim(); return !i ? '' : NEWS_LOCAL[i] ? NEWS_LOCAL[i] : /^https?:\/\//.test(i) ? i : NEWS_RAW + i.replace(/^\/+/, ''); }
 function newsInline(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+function newsPic(u, alt) { return u ? '<img src="' + esc(u) + '" alt="' + esc(alt || '') + '" onerror="this.remove()">' : ''; }
 function newsBody(lines) {
   var out = [], list = false;
   lines.forEach(function (raw) {
-    var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l);
+    var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l), im = /^!\[([^\]]*)\]\(\s*([^()\s]+)\s*\)$/.exec(l);
+    if (/^[-*]$/.test(l)) return;
     if (li) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + newsInline(li[1]) + '</li>'); return; }
     if (list) { out.push('</ul>'); list = false; }
-    if (h) out.push('<h4>' + newsInline(h[1]) + '</h4>');
+    if (im) out.push('<figure class="nw-fig">' + newsPic(newsImg(im[2]), im[1]) + (im[1].trim() ? '<figcaption>' + newsInline(im[1].trim()) + '</figcaption>' : '') + '</figure>');
+    else if (h) out.push('<h4>' + newsInline(h[1]) + '</h4>');
     else if (l) out.push('<p>' + newsInline(l) + '</p>');
   });
   if (list) out.push('</ul>');
   return out.join('');
 }
-function newsBg(u) { return u ? ' style="background-image:url(&quot;' + esc(u) + '&quot;)"' : ''; }
 function newsLoad() {
   if (NEWS.items || NEWS.loading) return;
   NEWS.loading = true;
@@ -2016,7 +2027,7 @@ function newsDraw(n) {
   if (i >= 0 && items[i]) {
     var a = items[i], img = newsImg(a.image);
     root.innerHTML = '<div class="nw-head"><a class="nw-back" href="#novinky">‹ Všechny novinky</a></div><article class="nw-art">' +
-      (img ? '<div class="nw-banner"' + newsBg(img) + '></div>' : '') +
+      (img ? '<div class="nw-banner">' + newsPic(img, a.title) + '</div>' : '') +
       '<div class="nw-title"><h3>' + esc(a.title) + '</h3><span class="nw-date">' + esc(a.date) + '</span></div>' +
       (a.links.length ? '<div class="nw-links">' + a.links.map(function (l) { return '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + ' ↗</a>'; }).join('') + '</div>' : '') +
       '<div class="nw-body">' + newsBody(a.body) + '</div>' +
@@ -2026,13 +2037,13 @@ function newsDraw(n) {
   if (!items.length) { root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div><p class="nw-msg">Zatím žádné novinky.</p>'; return; }
   var f = items[0];
   root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div>' +
-    '<a class="nw-hero" href="#novinky/1"' + newsBg(newsImg(f.image)) + '><div class="in"><h3>' + esc(f.title) + '</h3><span class="nw-date">' + esc(f.date) + '</span><p>' + esc(f.summary) + '</p><span class="nw-more">Více</span></div></a>' +
+    '<a class="nw-hero' + (f.image ? '' : ' noimg') + '" href="#novinky/1">' + (f.image ? '<div class="im">' + newsPic(newsImg(f.image), f.title) + '</div>' : '') + '<div class="in"><h3>' + esc(f.title) + '</h3><span class="nw-date">' + esc(f.date) + '</span><p>' + esc(f.summary) + '</p><span class="nw-more">Více</span></div></a>' +
     (items.length > 1 ? '<div class="nw-grid">' + items.slice(1).map(function (a, k) {
-      return '<a class="nw-card" href="#novinky/' + (k + 2) + '"><div class="im"' + newsBg(newsImg(a.image)) + '></div><div class="tx"><h4>' + esc(a.title) + '</h4><span class="nw-date">' + esc(a.date) + '</span><p>' + esc(a.summary.replace(/\n/g, ' ')) + '</p></div></a>';
+      return '<a class="nw-card" href="#novinky/' + (k + 2) + '"><div class="im">' + newsPic(newsImg(a.image), a.title) + '</div><div class="tx"><h4>' + esc(a.title) + '</h4><span class="nw-date">' + esc(a.date) + '</span><p>' + esc(a.summary.replace(/\n/g, ' ')) + '</p></div></a>';
     }).join('') + '</div>' : '');
 }
 window.RZNEWS = {       /* pro upravy.js (moderatori) */
-  items: function () { return NEWS.items; }, body: newsBody, img: newsImg,
+  items: function () { return NEWS.items; }, body: newsBody, img: newsImg, pic: newsPic, local: NEWS_LOCAL,
   set: function (t) { NEWS.items = newsParse(t); NEWS.err = false; NEWS.own = true; if (document.body.dataset.view === 'news') newsRender((decodeURIComponent(location.hash.slice(1)).split('/'))[1]); }
 };
 function toTop() { var y = mast.offsetHeight; if (window.scrollY > y) window.scrollTo(0, y); }
@@ -2931,6 +2942,6 @@ document.addEventListener('click', function (e) {
   }).catch(function () { });
 })();
 </script>
-<script src="upravy.js" defer></script>
+<script src="upravy.js?v=1.1" defer></script>
 </body>
 </html>
