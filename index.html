@@ -1998,13 +1998,15 @@ function newsBg(u) { return u ? ' style="background-image:url(&quot;' + esc(u) +
 function newsLoad() {
   if (NEWS.items || NEWS.loading) return;
   NEWS.loading = true;
-  var get = function (f) { return fetch(NEWS_RAW + 'ReZone/' + f + '?t=' + Date.now()).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }); };
-  get('novinky.md').then(function (t) { if (t.indexOf('# ') < 0) throw new Error('prazdne'); return t; })
-    .catch(function () { return get('changelog.md'); })
-    .then(function (t) { NEWS.items = newsParse(t); }, function () { NEWS.err = true; })
+  var get = function (f) { return fetch(NEWS_RAW + f + '?t=' + Date.now()).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) { if (t.indexOf('# ') < 0) throw new Error('prazdne'); return t; }); };
+  get('ReZone/novinky.md')
+    .catch(function () { return get('novinky.md'); })
+    .catch(function () { return get('ReZone/changelog.md'); })
+    .then(function (t) { if (!NEWS.own) NEWS.items = newsParse(t); }, function () { NEWS.err = !NEWS.own; })
     .then(function () { NEWS.loading = false; if (document.body.dataset.view === 'news') newsRender((decodeURIComponent(location.hash.slice(1)).split('/'))[1]); });
 }
-function newsRender(n) {
+function newsRender(n) { newsDraw(n); document.dispatchEvent(new Event('rz:news')); }
+function newsDraw(n) {
   var root = $('#news-root');
   if (!NEWS.items) {
     root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div><p class="nw-msg">' + (NEWS.err ? 'Novinky se nepodařilo načíst. Zkus to později nebo se podívej na Discord.' : 'Načítám novinky…') + '</p>';
@@ -2029,6 +2031,10 @@ function newsRender(n) {
       return '<a class="nw-card" href="#novinky/' + (k + 2) + '"><div class="im"' + newsBg(newsImg(a.image)) + '></div><div class="tx"><h4>' + esc(a.title) + '</h4><span class="nw-date">' + esc(a.date) + '</span><p>' + esc(a.summary.replace(/\n/g, ' ')) + '</p></div></a>';
     }).join('') + '</div>' : '');
 }
+window.RZNEWS = {       /* pro upravy.js (moderatori) */
+  items: function () { return NEWS.items; }, body: newsBody, img: newsImg,
+  set: function (t) { NEWS.items = newsParse(t); NEWS.err = false; NEWS.own = true; if (document.body.dataset.view === 'news') newsRender((decodeURIComponent(location.hash.slice(1)).split('/'))[1]); }
+};
 function toTop() { var y = mast.offsetHeight; if (window.scrollY > y) window.scrollTo(0, y); }
 function route() {
   var h = decodeURIComponent(location.hash.slice(1));

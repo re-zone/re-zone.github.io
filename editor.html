@@ -796,7 +796,17 @@ details.adv > .in { padding: 0 14px 14px; }
     $('nxRaw').textContent = on ? 'Formulář' : 'Text';
     if (!on) nxAll();
   }
+  // soubor jeste neni: nabidne se obsah, ktery hraci vidi ted; prvni ulozeni soubor vytvori
+  function nxFallback(paths) {
+    if (!paths.length) return Promise.resolve('');
+    return api('/repos/' + S.repo + '/contents/' + paths[0] + '?ref=' + encodeURIComponent(S.branch) + '&t=' + Date.now())
+      .then(function (j) { var t = b64decode(j.content || ''); return /^# /m.test(t) ? t : nxFallback(paths.slice(1)); }, function () { return nxFallback(paths.slice(1)); });
+  }
   builders.news = function (text) {
+    if (!FILES.news.sha && !String(text).trim()) return nxFallback(['novinky.md', 'ReZone/changelog.md']).then(nxBuild);
+    nxBuild(text);
+  };
+  function nxBuild(text) {
     NX.items = nxParse(text); NX.sel = 0; NX.raw = false;
     $('nxText').hidden = true; document.querySelector('#tab-news .nx-wrap').hidden = false; $('nxRaw').textContent = 'Text';
     $('nxText').oninput = nxChanged;
@@ -807,7 +817,7 @@ details.adv > .in { padding: 0 14px 14px; }
     };
     $('nxRaw').onclick = function () { nxSetRaw(!NX.raw); };
     nxAll();
-  };
+  }
   validators.news = function () {
     var items = NX.raw ? nxParse($('nxText').value) : NX.items, errors = [];
     if (!items.length) errors.push('Novinky nesmí být prázdné – přidej aspoň jednu.');
