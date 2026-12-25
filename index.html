@@ -217,7 +217,8 @@ footer { margin-top: 70px; padding-top: 18px; border-top: 1px solid var(--line);
   .kb .mbody .k { width: auto; height: auto; border-radius: 0; border: 0; border-bottom: 1px solid #333; text-align: center; padding-top: 24px; }
   .kb .mbody .k:first-child { border-right: 1px solid #333; }
   .kb .mbody .k:nth-child(3) { border-left: 1px solid #333; }
-  .kb .mbody .rest { grid-column: 1 / 4; }
+  .kb .mbody .rest { grid-column: 1 / 4; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 12px 0 0 6px; }
+  .kb .mbody .rest .k { width: 50px; height: 22px; padding: 4px 0 0; border: 1px solid #333; border-radius: 5px; font-size: 10px; }
   .kb .mlabel { color: var(--muted); font-size: 12px; }
   .kb-info { margin: 10px 0 4px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 0 6px 6px 0; min-height: 44px; }
   .kb-info .kn { color: var(--amber); font-weight: 600; margin-right: 6px; }
@@ -1002,13 +1003,13 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 
     <section id="ovladani">
       <h2><span class="n">12</span>Ovládání (klávesy)</h2>
-      <p>Takhle jsou klávesy nastavené v Re:Zone po instalaci. Barva klávesy ukazuje skupinu akcí. Najeď myší nebo klepni na zvýrazněnou klávesu a pod klávesnicí uvidíš, co dělá – nebo se podívej do seznamu pod ní. Klávesy si změníš ve hře v <span class="path">Nastavení › Ovládání › Nastavení kláves</span>.</p>
+      <p>Takhle jsou klávesy nastavené v Re:Zone po instalaci – klávesy hry i klávesy modů z MCM. Barva klávesy ukazuje skupinu akcí. Najeď myší nebo klepni na zvýrazněnou klávesu a pod klávesnicí uvidíš, co dělá – nebo se podívej do seznamu pod ní. Klávesy hry si změníš ve hře v <span class="path">Nastavení › Ovládání › Nastavení kláves</span>, klávesy modů v <span class="path">Nastavení › MCM</span> u daného modu.</p>
       <div class="kb-tools">
         <div class="kb-seg" role="group" aria-label="Rozložení klávesnice">
           <button type="button" data-layout="cz" class="on">Česká (QWERTZ)</button>
           <button type="button" data-layout="us">Anglická (QWERTY)</button>
         </div>
-        <label class="kb-file">Ukázat moje klávesy z user.ltx…<input type="file" accept=".ltx,.txt" id="kbFile"></label>
+        <label class="kb-file">Ukázat moje klávesy (user.ltx nebo axr_options.ltx)…<input type="file" accept=".ltx,.txt" id="kbFile"></label>
         <button type="button" class="kb-reset" id="kbReset" hidden>Zpět na výchozí Re:Zone</button>
       </div>
       <p class="caption" id="kbSource">Zobrazeno: výchozí klávesy Re:Zone.</p>
@@ -1019,7 +1020,7 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
       <div class="kb-legend" id="kbLegend"></div>
       <details class="more"><summary>Podrobnosti</summary><div class="more-in">
       <div class="box warn"><b class="t">Česká klávesnice</b>Hra bere klávesy podle <b>polohy</b>, ne podle popisku. Na české klávesnici je proto „Změna typu munice“ na klávese s písmenem <b>Z</b> (na anglické je to Y) a chat na klávese <b>Y</b>. Číselná řada (+ ě š č ř…) funguje jako 1–0. Přepínač nahoře ukáže popisky tvé klávesnice.</div>
-      <div class="box tip"><b class="t">Moje klávesy</b>Tlačítkem „Ukázat moje klávesy“ vyber svůj soubor <span class="path">user.ltx</span> (kde je, viz <a href="#soubory">Soubory</a>). Soubor se nikam neposílá, zpracuje se jen v prohlížeči.</div>
+      <div class="box tip"><b class="t">Moje klávesy</b>Tlačítkem „Ukázat moje klávesy“ vyber svůj soubor <span class="path">user.ltx</span> (klávesy hry) nebo <span class="path">axr_options.ltx</span> (klávesy modů z MCM) – kde jsou, viz <a href="#soubory">Soubory</a>. Soubor se nikam neposílá, zpracuje se jen v prohlížeči.</div>
       </div></details>
     </section>
 
@@ -1113,9 +1114,8 @@ bind cam_2 kMINUS
 bind cam_3 kEQUALS
 bind cam_zoom_in kT
 bind cam_zoom_out kRBRACKET
-bind torch kL
+bind torch mouse3
 bind night_vision kN
-bind show_detector k6
 bind wpn_1 k1
 bind wpn_2 k2
 bind wpn_3 k3
@@ -1127,7 +1127,7 @@ bind wpn_zoom mouse2
 bind wpn_reload kR
 bind wpn_func kV
 bind wpn_firemode_prev k9
-bind wpn_firemode_next kX
+bind wpn_firemode_next k6
 bind use kF
 bind scores kEND
 bind chat kZ
@@ -1152,13 +1152,71 @@ bind custom13 k8
 bind custom14 k7
 bind custom15 kU
 bind custom17 kPAUSE
-bind custom18 mouse3
+bind custom18 kCOMMA
 bind custom19 kG
 bind safemode kB
 bind freelook kLMENU
 bind editor kSUBTRACT
+bind_sec show_detector kO
 bind_sec wpn_firemode_next kX
 bind_sec chat kDECIMAL`;
+  // klavesy modu z MCM (axr_options.ltx profilu ReZone)
+  const DEFAULT_AXR = `demonized_ledge_grabbing/enable = true
+demonized_ledge_grabbing/keybind = 57
+demonized_ledge_grabbing/modifier = 0
+efp_ui/main_settings/full_stats_key = 29
+efth/efth_move/walk_speed = true
+efth/efth_move/walk_speed_key = 42
+exo/keybind = 35
+exo/modifier = 0
+exo_power/keybind = 44
+exo_power/modifier = 0
+fail_task_mod/fail_task_mod/hotkey = 55
+fddar/headgear_anm/enable = true
+fddar/headgear_anm/keybind = 20
+fddar/headgear_anm/mode = 2
+fddar/headgear_anm/modifier = 0
+fddar/outfit_anm/keybind = 24
+fddar/outfit_anm/mode = 0
+fddar/outfit_anm/modifier = 3
+haru_quick_action_wheel_mcm/controls/keybind = 41
+haru_quick_action_wheel_mcm/controls/modifier = 0
+inspectWeapon/keybind = 23
+lower_weapon_sprint/keybind = 181
+lower_weapon_sprint/mode = 0
+lower_weapon_sprint/modifier = 0
+magazines/animated/keybind_ammo_wheel = 22
+magazines/animated/keybind_direct_load = 64
+magazines/animated/modifier_ammo_wheel = 0
+magazines/animated/modifier_direct_load = 0
+magnifier_switch/modifier = 0
+magnifier_switch/press_type = 1
+magnifier_switch/switch_bind = 47
+mark_switch/keybind = 201
+otfa/key = 156
+otfa/mode = 2
+otfa/modifier = 0
+pda_apps/launcher_key = 35
+pda_taskboard/taskboard_key = 36
+quick_melee/keybind = 340
+rax_ammo_check/keybind/keybind = 341
+rax_ammo_check/keybind/mode = 0
+rax_ammo_check/keybind/modifier = 0
+rax_mmt/keybind = 50
+rax_mmt/mode = 0
+rax_mmt/modifier = 0
+rz_tac_wheel/key = 35
+rz_tac_wheel/mode = 1
+rz_tac_wheel/modifier = 0
+utlf/framework/toggle_key = 38
+utlf/framework/toggle_modifier = 1
+wd/gui_key = 50
+wd/gui_mod = alt
+wd/hold_key = 35
+wpo/wpojam/keybind = 19
+wpo/wpojam/modifier = 1`;
+  const MCM_SPEC = [{"k": "demonized_ledge_grabbing/keybind", "l": "Lezení na římsu (podržet skok)", "g": "move", "mod": "demonized_ledge_grabbing/modifier", "en": "demonized_ledge_grabbing/enable"}, {"k": "efth/efth_move/walk_speed_key", "l": "Rychlost chůze (podržet + kolečko myši)", "g": "move", "en": "efth/efth_move/walk_speed"}, {"k": "haru_quick_action_wheel_mcm/controls/keybind", "l": "Rychlé kolečko akcí (podržet)", "g": "gear", "mod": "haru_quick_action_wheel_mcm/controls/modifier"}, {"k": "rz_tac_wheel/key", "l": "Taktické kolečko – svítilna, laser", "g": "gear", "mod": "rz_tac_wheel/modifier", "mode": "rz_tac_wheel/mode"}, {"k": "otfa/key", "l": "Doplňky zbraně za běhu", "g": "weapon", "mod": "otfa/modifier", "mode": "otfa/mode"}, {"k": "inspectWeapon/keybind", "l": "Prohlédnout zbraň", "g": "weapon"}, {"k": "wpo/wpojam/keybind", "l": "Odstranit zaseknutí zbraně", "g": "weapon", "mod": "wpo/wpojam/modifier"}, {"k": "rax_ammo_check/keybind/keybind", "l": "Kontrola munice", "g": "weapon", "mod": "rax_ammo_check/keybind/modifier", "mode": "rax_ammo_check/keybind/mode"}, {"k": "magazines/animated/keybind_ammo_wheel", "l": "Kolečko munice (zásobníky)", "g": "weapon", "mod": "magazines/animated/modifier_ammo_wheel"}, {"k": "magazines/animated/keybind_direct_load", "l": "Nabít zásobník", "g": "weapon", "mod": "magazines/animated/modifier_direct_load"}, {"k": "rax_mmt/keybind", "l": "Správa zásobníků", "g": "weapon", "mod": "rax_mmt/modifier", "mode": "rax_mmt/mode"}, {"k": "magnifier_switch/switch_bind", "l": "Přepnout zvětšovač", "g": "weapon", "mod": "magnifier_switch/modifier", "mode": "magnifier_switch/press_type"}, {"k": "mark_switch/keybind", "l": "Přepnout záměrný kříž", "g": "weapon"}, {"k": "quick_melee/keybind", "l": "Rychlý úder nožem", "g": "weapon"}, {"k": "lower_weapon_sprint/keybind", "l": "Sklopit zbraň při sprintu", "g": "weapon", "mod": "lower_weapon_sprint/modifier", "mode": "lower_weapon_sprint/mode"}, {"k": "fddar/headgear_anm/keybind", "l": "Sundat / nasadit helmu", "g": "gear", "mod": "fddar/headgear_anm/modifier", "mode": "fddar/headgear_anm/mode", "en": "fddar/headgear_anm/enable"}, {"k": "fddar/outfit_anm/keybind", "l": "Animace oblékání", "g": "gear", "mod": "fddar/outfit_anm/modifier", "mode": "fddar/outfit_anm/mode"}, {"k": "utlf/framework/toggle_key", "l": "Svítilna na zbrani", "g": "gear", "mod": "utlf/framework/toggle_modifier"}, {"k": "exo/keybind", "l": "Exoskelet", "g": "gear", "mod": "exo/modifier"}, {"k": "exo_power/keybind", "l": "Exoskelet: výkon", "g": "gear", "mod": "exo_power/modifier"}, {"k": "wd/hold_key", "l": "Nositelná zařízení (podržet)", "g": "gear"}, {"k": "wd/gui_key", "l": "Nositelná zařízení: nastavení", "g": "gear", "mod": "wd/gui_mod"}, {"k": "efp_ui/main_settings/full_stats_key", "l": "Plné statistiky předmětu (v inventáři)", "g": "ui"}, {"k": "pda_apps/launcher_key", "l": "Aplikace v PDA", "g": "ui"}, {"k": "pda_taskboard/taskboard_key", "l": "Nástěnka úkolů v PDA", "g": "ui"}, {"k": "fail_task_mod/fail_task_mod/hotkey", "l": "Vzdát vybraný úkol", "g": "ui"}];
+  const DIK = {1:"kESCAPE",2:"k1",3:"k2",4:"k3",5:"k4",6:"k5",7:"k6",8:"k7",9:"k8",10:"k9",11:"k0",12:"kMINUS",13:"kEQUALS",14:"kBACK",15:"kTAB",16:"kQ",17:"kW",18:"kE",19:"kR",20:"kT",21:"kY",22:"kU",23:"kI",24:"kO",25:"kP",26:"kLBRACKET",27:"kRBRACKET",28:"kRETURN",29:"kLCONTROL",30:"kA",31:"kS",32:"kD",33:"kF",34:"kG",35:"kH",36:"kJ",37:"kK",38:"kL",39:"kSEMICOLON",40:"kAPOSTROPHE",41:"kGRAVE",42:"kLSHIFT",43:"kBACKSLASH",44:"kZ",45:"kX",46:"kC",47:"kV",48:"kB",49:"kN",50:"kM",51:"kCOMMA",52:"kPERIOD",53:"kSLASH",54:"kRSHIFT",55:"kMULTIPLY",56:"kLMENU",57:"kSPACE",58:"kCAPITAL",59:"kF1",60:"kF2",61:"kF3",62:"kF4",63:"kF5",64:"kF6",65:"kF7",66:"kF8",67:"kF9",68:"kF10",69:"kNUMLOCK",70:"kSCROLL",71:"kNUMPAD7",72:"kNUMPAD8",73:"kNUMPAD9",74:"kSUBTRACT",75:"kNUMPAD4",76:"kNUMPAD5",77:"kNUMPAD6",78:"kADD",79:"kNUMPAD1",80:"kNUMPAD2",81:"kNUMPAD3",82:"kNUMPAD0",83:"kDECIMAL",87:"kF11",88:"kF12",156:"kNUMPADENTER",157:"kRCONTROL",181:"kDIVIDE",183:"kSYSRQ",184:"kRMENU",197:"kPAUSE",199:"kHOME",200:"kUP",201:"kPRIOR",203:"kLEFT",205:"kRIGHT",207:"kEND",208:"kDOWN",209:"kNEXT",210:"kINSERT",211:"kDELETE",219:"kLWIN",220:"kRWIN",221:"kAPPS",337:"mouse1",338:"mouse2",339:"mouse3",340:"mouse4",341:"mouse5"};
 
   const __T = (s) => (window.RZ_T ? window.RZ_T(s) : s);
   const GROUPS = {
@@ -1167,6 +1225,7 @@ bind_sec chat kDECIMAL`;
     gear: ["Vybavení a předměty", "#7fb069"],
     ui: ["Hra a rozhraní", "#e0a43a"],
     squad: ["Společníci a COOP", "#a98bc9"],
+    mods: ["Mody (MCM)", "#4fb3a9"],
     other: ["Ostatní", "#9aa29c"],
   };
   // akce: [nazev, skupina]
@@ -1202,7 +1261,8 @@ bind_sec chat kDECIMAL`;
   };
   for (const g of Object.values(GROUPS)) g[0] = __T(g[0]);
   for (const a of Object.values(ACTIONS)) a[0] = __T(a[0]);
-  const actionInfo = (a) => ACTIONS[a] || [`${__T("Akce modu")} (${a})`, "other"];
+  const MCM_ACT = {};
+  const actionInfo = (a) => ACTIONS[a] || MCM_ACT[a] || [`${__T("Akce modu")} (${a})`, "other"];
 
   // klavesnice: [kod, popisek US, popisek CZ, sirka]; null = mezera
   const K = (c, us, cz, w) => ({ c, us, cz: cz ?? us, w: w || 1 });
@@ -1244,11 +1304,45 @@ bind_sec chat kDECIMAL`;
     [K("kNUMPAD0","0","0",2),K("kDECIMAL",",",",")],
   ];
   const MOUSE = [K("mouse1",__T("Levé")),K("mouse3","K"),K("mouse2",__T("Pravé"))];
+  const MOUSE_SIDE = [K("mouse5","M5"),K("mouse4","M4")];
 
   let layout = "cz";
   document.querySelectorAll(".kb-seg button").forEach((x) => x.classList.toggle("on", x.dataset.layout === layout));
-  let binds = parse(DEFAULT_LTX);
+  let gameText = DEFAULT_LTX;
+  let mcmText = DEFAULT_AXR;
+  let binds = {};
   let selected = null;
+
+  const MODS = { "1": "Shift", "2": "Ctrl", "3": "Alt", shift: "Shift", ctrl: "Ctrl", alt: "Alt" };
+  const MODES = { "1": __T("2× rychle"), "2": __T("podržet") };
+  function parseMcm(text) {
+    const v = {};
+    for (const raw of text.split(/\r?\n/)) {
+      const m = raw.match(/^\s*([^\s=\[;]+)\s*=\s*(.*?)\s*$/);
+      if (m) v[m[1]] = m[2];
+    }
+    const map = {};
+    MCM_SPEC.forEach((d, i) => {
+      if (d.en && v[d.en] === "false") return;
+      const code = DIK[parseInt(v[d.k], 10)];
+      if (!code) return;
+      const id = "mcm" + i;
+      const extra = [];
+      const mod = d.mod && MODS[String(v[d.mod] || "").toLowerCase()];
+      if (mod) extra.push(mod + " +");
+      const mode = d.mode && MODES[String(v[d.mode] || "")];
+      if (mode) extra.push(mode);
+      MCM_ACT[id] = [__T(d.l) + (extra.length ? " (" + extra.join(" ") + ")" : ""), "mods"];
+      (map[code] ||= []).push(id);
+    });
+    return map;
+  }
+  function rebuild() {
+    binds = parse(gameText);
+    const m = parseMcm(mcmText);
+    for (const [code, acts] of Object.entries(m)) (binds[code] ||= []).push(...acts);
+  }
+  rebuild();
 
   function parse(text) {
     const map = {}; // kod -> [akce]
@@ -1267,10 +1361,12 @@ bind_sec chat kDECIMAL`;
   const info = document.getElementById("kbInfo");
   const legend = document.getElementById("kbLegend");
   const labelOf = (k) => (layout === "cz" ? k.cz : k.us);
-  const allKeys = [...MAIN, ...NAV, ...NUM].flat().concat(MOUSE).filter((k) => !k.sp);
+  const allKeys = [...MAIN, ...NAV, ...NUM].flat().concat(MOUSE, MOUSE_SIDE).filter((k) => !k.sp);
   const keyLabel = (code) => {
     const k = allKeys.find((x) => x.c === code);
     if (k && code === "mouse3") return __T("Kolečko myši");
+    if (k && code === "mouse4") return __T("Myš boční zadní");
+    if (k && code === "mouse5") return __T("Myš boční přední");
     if (k) return code.startsWith("mouse") ? `${__T("Myš")} ${labelOf(k).toLowerCase()}` : (code.startsWith("kNUMPAD") || ["kDECIMAL","kSUBTRACT","kADD","kDIVIDE","kMULTIPLY"].includes(code) ? `Num ${labelOf(k)}` : labelOf(k));
     return code.replace(/^k/, "");
   };
@@ -1324,6 +1420,7 @@ bind_sec chat kDECIMAL`;
     MOUSE.forEach((k) => body.appendChild(keyEl(k)));
     const rest = document.createElement("div");
     rest.className = "rest";
+    MOUSE_SIDE.forEach((k) => rest.appendChild(keyEl(k)));
     body.appendChild(rest);
     m.appendChild(body);
     kb.appendChild(m);
@@ -1385,12 +1482,15 @@ bind_sec chat kDECIMAL`;
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     f.text().then((t) => {
-      const p = parse(t);
-      if (!Object.keys(p).length) {
-        src.textContent = __T("V souboru nejsou žádné klávesy – je to opravdu user.ltx?");
+      const isGame = Object.keys(parse(t)).length > 0;
+      const isMcm = !isGame && Object.keys(parseMcm(t)).length > 0;
+      if (!isGame && !isMcm) {
+        src.textContent = __T("V souboru nejsou žádné klávesy – je to opravdu user.ltx nebo axr_options.ltx?");
+        rebuild();
         return;
       }
-      binds = p;
+      if (isGame) gameText = t; else mcmText = t;
+      rebuild();
       selected = null;
       src.textContent = `${__T("Zobrazeno: tvoje klávesy ze souboru")} ${f.name}.`;
       reset.hidden = false;
@@ -1400,7 +1500,9 @@ bind_sec chat kDECIMAL`;
     e.target.value = "";
   });
   reset.addEventListener("click", () => {
-    binds = parse(DEFAULT_LTX);
+    gameText = DEFAULT_LTX;
+    mcmText = DEFAULT_AXR;
+    rebuild();
     selected = null;
     src.textContent = __T("Zobrazeno: výchozí klávesy Re:Zone.");
     reset.hidden = true;
