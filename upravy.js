@@ -618,7 +618,7 @@
   }
   // velke snimky obrazovky se pred nahranim zmensi, at je hraci nestahuji zbytecne
   function nShrink(f) {
-    if (f.size <= 2 * 1048576 || !window.createImageBitmap) return Promise.resolve(f);
+    if (f.type === 'image/gif' || f.size <= 2 * 1048576 || !window.createImageBitmap) return Promise.resolve(f);
     return createImageBitmap(f).then(function (b) {
       var k = Math.min(1, 1920 / b.width), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
       var x = c.getContext('2d'); x.fillStyle = '#101010'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height);
@@ -626,11 +626,13 @@
     }).catch(function () { return f; });
   }
   var nCount = 0;
-  function nUpload(file) {
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return Promise.reject(new Error('Obrázek musí být .jpg, .png nebo .webp.'));
+  function nUpload(file, inText) {
+    var gif = file.type === 'image/gif', max = gif ? 10 : 5;
+    if (gif && !inText) return Promise.reject(new Error('Hlavní obrázek musí být .jpg, .png nebo .webp. GIF jde vložit jen do textu.'));
+    if (!gif && !/^image\/(png|jpeg|webp)$/.test(file.type)) return Promise.reject(new Error(inText ? 'Obrázek musí být .jpg, .png, .webp nebo .gif.' : 'Obrázek musí být .jpg, .png nebo .webp.'));
     return nShrink(file).then(function (f) {
-      if (f.size > 5 * 1048576) throw new Error('Obrázek je větší než 5 MB – zmenši ho, hráči ho stahují.');
-      var d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; }, ext = f.type === 'image/png' ? '.png' : f.type === 'image/webp' ? '.webp' : '.jpg';
+      if (f.size > max * 1048576) throw new Error(gif ? 'GIF je větší než ' + max + ' MB – zkrať ho, nebo ho dej na YouTube a vlož přes + Video.' : 'Obrázek je větší než ' + max + ' MB – zmenši ho, hráči ho stahují.');
+      var d = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; }, ext = gif ? '.gif' : f.type === 'image/png' ? '.png' : f.type === 'image/webp' ? '.webp' : '.jpg';
       var name = (f.name || 'obrazek').toLowerCase().replace(/\.[^.]*$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'obrazek';
       var path = 'ReZone/novinky/' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + (nCount++ ? '-' + nCount : '') + '-' + name + ext;
       return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = function () { rej(new Error('Obrázek nejde přečíst.')); }; r.readAsDataURL(f); })
@@ -740,7 +742,7 @@
       files = [].slice.call(files || []).filter(function (f) { return /^image\//.test(f.type); });
       files.reduce(function (p, f) {
         var tag = '![Nahrávám obrázek ' + (++NW.n) + '…]()'; insert(tag); busy++; sync(); say('Nahrávám obrázek…');
-        return p.then(function () { return nUpload(f); }).then(function (path) {
+        return p.then(function () { return nUpload(f, true); }).then(function (path) {
           if (swap(tag, '![](' + path + ')')) {
             say('Obrázek je v textu. Mezi [ ] můžeš napsat popisek.');
             var im = [].filter.call(art.querySelectorAll('.nw-fig img'), function (x) { return x.getAttribute('src') === window.RZNEWS.img(path); })[0], see = function () { im.scrollIntoView({ block: 'center' }); };
@@ -767,7 +769,7 @@
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); vid.hidden = true; ta.focus(); }
     });
     NW.n = NW.n || 0;
-    var tfile = nel('input'); tfile.type = 'file'; tfile.accept = 'image/png,image/jpeg,image/webp'; tfile.multiple = true; tfile.hidden = true;
+    var tfile = nel('input'); tfile.type = 'file'; tfile.accept = 'image/png,image/jpeg,image/webp,image/gif'; tfile.multiple = true; tfile.hidden = true;
     tfile.addEventListener('change', function () { var l = [].slice.call(tfile.files); tfile.value = ''; addPics(l); });
     ta.addEventListener('paste', function (e) { var d = e.clipboardData; if (d && d.files && d.files.length && !d.getData('text/plain') && addPics(d.files)) e.preventDefault(); });
     ta.addEventListener('dragover', function (e) { if (e.dataTransfer && [].indexOf.call(e.dataTransfer.types, 'Files') >= 0) { e.preventDefault(); ta.classList.add('drop'); } });
@@ -781,7 +783,7 @@
     var title = nInput(it.title, 'např. Re:Zone 1.2 – novinky z prosince', function (v) { it.title = v; draw(); });
     var saveB = nBtn('Uložit na GitHub', 'pri', save), delB = isNew ? null : nBtn('Smazat novinku', 'del', del), backB = nBtn('Zrušit', '', close, 'Esc');
     var sync = function () { [saveB, delB, up].forEach(function (b) { if (b) b.disabled = busy > 0; }); };
-    var help = nel('div', 'hint'); help.innerHTML = 'Obrázek do článku: klikni do textu, kam má přijít, a dej + Obrázek, Ctrl+V nebo ho sem přetáhni. Video: + Video a odkaz z YouTube, nebo ho vlož do textu na samostatný řádek. V textu je z toho řádek <code>![popisek](odkaz)</code>, ten můžeš přesunout i smazat.';
+    var help = nel('div', 'hint'); help.innerHTML = 'Obrázek nebo GIF do článku: klikni do textu, kam má přijít, a dej + Obrázek / GIF nebo ho sem přetáhni, obrázek jde i přes Ctrl+V. Video: + Video a odkaz z YouTube, nebo ho vlož do textu na samostatný řádek. V textu je z toho řádek <code>![popisek](odkaz)</code>, ten můžeš přesunout i smazat.';
     var form = nel('div', 'fm', [
       nField('Nadpis', title),
       nel('div', 'two', [nField('Datum', nInput(it.date, 'např. ' + nToday(), function (v) { it.date = v; draw(); })), nField('Pořadí v seznamu', sel)]),
@@ -789,7 +791,7 @@
       nel('div', 'lb', ['Odkazy (nepovinné)']), links, nel('div', 'lb'),
       nel('div', 'lb', ['Text – první odstavec se ukáže jako shrnutí na kartě']),
       nel('div', 'tb', [nBtn('Tučně', '', bold, 'Ctrl+B'), nBtn('Podnadpis', '', function () { lines('##'); }), nBtn('• Odrážky', '', function () { lines('-'); }),
-        nBtn('+ Obrázek', '', function () { tfile.click(); }, 'Nahraje obrázek a vloží ho na místo kurzoru'), tfile,
+        nBtn('+ Obrázek / GIF', '', function () { tfile.click(); }, 'Nahraje obrázek nebo GIF a vloží ho na místo kurzoru'), tfile,
         nBtn('+ Video', '', function () { vid.hidden = !vid.hidden; (vid.hidden ? ta : vUrl).focus(); }, 'Vloží video z YouTube na místo kurzoru')]), vid,
       help, ta]);
     var ov = nel('div', 'rzed-dlg rzed-nw', [nel('div', '', [
