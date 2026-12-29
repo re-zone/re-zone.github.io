@@ -641,7 +641,12 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 /* clanek novinky: obrazek pres celou sirku */
 .nw-art { max-width: none; }
 .nw-banner img { max-height: max(90vh, 760px); }
-.nw-body { max-width: 1000px; }
+.nw-body > p, .nw-body > ul, .nw-body > h4 { max-width: 1000px; }
+.nw-fig { margin: 24px 0; }
+.nw-fig img { width: 100%; max-height: max(90vh, 760px); object-fit: contain; background: #0d0d0d; }
+.nw-fig img.sm { width: auto; }
+.trailer.nw-vid { margin: 24px 0; max-width: none; }
+.nw-vid .tr-play, .trailer.nw-vid iframe { max-height: max(90vh, 760px); }
 </style>
 </head>
 <body>
@@ -2150,7 +2155,7 @@ function newsParse(text) {
     var s = [];
     for (var i = 0; i < it.body.length; i++) {
       var l = it.body[i].trim();
-      if (!l || /^#/.test(l) || /^!\[/.test(l)) { if (s.length) break; continue; }
+      if (!l || /^#/.test(l) || /^!\[/.test(l) || (/^\S+$/.test(l) && newsYt(l))) { if (s.length) break; continue; }
       if (/^[-*]$/.test(l)) continue;
       s.push(l.replace(/^[-*]\s+/, '• ').replace(/\*\*/g, ''));
       if (s.length >= 4) break;
@@ -2163,14 +2168,31 @@ var NEWS_LOCAL = {};       /* prave nahrane obrazky, nez je GitHub zacne rozdava
 function newsImg(i) { i = String(i || '').trim(); return !i ? '' : NEWS_LOCAL[i] ? NEWS_LOCAL[i] : /^https?:\/\//.test(i) ? i : NEWS_RAW + i.replace(/^\/+/, ''); }
 function newsInline(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
 function newsPic(u, alt) { return u ? '<img src="' + esc(u) + '" alt="' + esc(alt || '') + '" onerror="this.remove()">' : ''; }
+/* odkaz na YouTube (watch, youtu.be, shorts, live, embed) -> id videa a cas zacatku */
+function newsYt(u) {
+  var m = /^https?:\/\/(?:(?:www|m|music)\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\/?\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/|v\/))([\w-]{11})(?![\w-])/i.exec(String(u || '').trim());
+  if (!m) return null;
+  var t = /[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/.exec(u);
+  return { id: m[1], t: t ? (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) : 0 };
+}
+/* bez velkeho nahledu posle YouTube sedy obrazek 120 px, vezme se mensi nahled */
+window.RZ_YTPIC = function (i) { if (!i.dataset.hq) { i.dataset.hq = 1; i.src = i.src.replace('maxresdefault', 'hqdefault'); } };
+function newsVid(y, cap) {
+  var url = 'https://www.youtube.com/watch?v=' + y.id + (y.t ? '&t=' + y.t + 's' : ''), src = 'https://i.ytimg.com/vi/' + y.id + '/maxresdefault.jpg';
+  return '<figure class="trailer nw-vid"><button type="button" class="tr-play" data-yt="' + y.id + '"' + (y.t ? ' data-t="' + y.t + '"' : '') + ' data-title="' + esc(cap || 'Video') + '" aria-label="Přehrát video' + (cap ? ': ' + esc(cap) : '') + '">' +
+    '<img src="' + src + '" data-k="' + src + '" alt="" onerror="RZ_YTPIC(this)" onload="if(this.naturalWidth<200)RZ_YTPIC(this)">' +
+    '<span class="tr-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></span></button>' +
+    '<figcaption><span>' + newsInline(cap || '') + '</span><a href="' + esc(url) + '" target="_blank" rel="noopener">Otevřít na YouTube ↗</a></figcaption></figure>';
+}
 function newsBody(lines) {
   var out = [], list = false;
   lines.forEach(function (raw) {
-    var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l), im = /^!\[([^\]]*)\]\(\s*([^()\s]+)\s*\)$/.exec(l);
+    var l = raw.trim(), li = /^[-*]\s+(.*)$/.exec(l), h = /^#{2,3}\s+(.*)$/.exec(l), im = /^!\[([^\]]*)\]\(\s*([^()\s]+)\s*\)$/.exec(l), yt = im ? newsYt(im[2]) : /^\S+$/.test(l) ? newsYt(l) : null;
     if (/^[-*]$/.test(l)) return;
     if (li) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + newsInline(li[1]) + '</li>'); return; }
     if (list) { out.push('</ul>'); list = false; }
-    if (im) out.push('<figure class="nw-fig">' + newsPic(newsImg(im[2]), im[1]) + (im[1].trim() ? '<figcaption>' + newsInline(im[1].trim()) + '</figcaption>' : '') + '</figure>');
+    if (yt) out.push(newsVid(yt, im ? im[1].trim() : ''));
+    else if (im) out.push('<figure class="nw-fig">' + newsPic(newsImg(im[2]), im[1]).replace('<img ', '<img onload="this.classList.toggle(\'sm\',this.naturalWidth<700)" ') + (im[1].trim() ? '<figcaption>' + newsInline(im[1].trim()) + '</figcaption>' : '') + '</figure>');
     else if (h) out.push('<h4>' + newsInline(h[1]) + '</h4>');
     else if (l) out.push('<p>' + newsInline(l) + '</p>');
   });
@@ -2214,7 +2236,7 @@ function newsDraw(n) {
     }).join('') + '</div>' : '');
 }
 window.RZNEWS = {       /* pro upravy.js (moderatori) */
-  items: function () { return NEWS.items; }, body: newsBody, img: newsImg, pic: newsPic, local: NEWS_LOCAL,
+  items: function () { return NEWS.items; }, body: newsBody, yt: newsYt, img: newsImg, pic: newsPic, local: NEWS_LOCAL,
   set: function (t) { NEWS.items = newsParse(t); NEWS.err = false; NEWS.own = true; if (document.body.dataset.view === 'news') newsRender((decodeURIComponent(location.hash.slice(1)).split('/'))[1]); }
 };
 function toTop() { var y = mast.offsetHeight; if (window.scrollY > y) window.scrollTo(0, y); }
@@ -3072,8 +3094,8 @@ route();
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('.tr-play'); if (!b) return;
   var f = document.createElement('iframe');
-  f.src = 'https://www.youtube-nocookie.com/embed/' + b.dataset.yt + '?autoplay=1&rel=0';
-  f.title = 'Trailer Re:Zone'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+  f.src = 'https://www.youtube-nocookie.com/embed/' + b.dataset.yt + '?autoplay=1&rel=0' + (b.dataset.t ? '&start=' + b.dataset.t : '');
+  f.title = b.dataset.title || 'Trailer Re:Zone'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
   b.replaceWith(f);
 });
 </script>
@@ -3128,6 +3150,6 @@ document.addEventListener('click', function (e) {
   }).catch(function () { });
 })();
 </script>
-<script src="upravy.js?v=1.1" defer></script>
+<script src="upravy.js?v=1.2" defer></script>
 </body>
 </html>
