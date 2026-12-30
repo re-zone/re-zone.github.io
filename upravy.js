@@ -50,6 +50,7 @@
       .then(function (ref) { head = ref.object.sha; return api(R + '/git/commits/' + head); })
       .then(function (c) {
         return Promise.all(files.map(function (f) {
+          if (f.text === null) return { path: f.path, mode: '100644', type: 'blob', sha: null };
           return api(R + '/git/blobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: f.text, encoding: 'utf-8' }) })
             .then(function (b) { return { path: f.path, mode: '100644', type: 'blob', sha: b.sha }; });
         })).then(function (tree) {
@@ -552,12 +553,61 @@
       return api(NBASE + NPATH, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     }).then(function () { return text; });
   }
+  // ---------- stranky novinek pro nahled odkazu na Discordu (novinky/<adresa>.html v repozitari webu) ----------
+  var WEB = 'https://re-zone.github.io/', PIC0 = 'https://raw.githubusercontent.com/AlzHighMr/ReZone/main/ReZone/background.jpg';
+  function sCut(s, n) { s = norm(s); return s.length <= n ? s : s.slice(0, n + 1).replace(/\s+\S*$/, '').replace(/[,;:–-]+$/, '') + '…'; }
+  function sImage(it) {
+    var i = nLine(it.image);
+    if (!i) (it.body || []).some(function (l) { var m = NIMG.exec(String(l).trim()); if (m && !nYt(m[2])) i = m[2]; return i; });
+    if (!i) return PIC0;
+    return encodeURI(/^https?:\/\//.test(i) ? i : 'https://raw.githubusercontent.com/' + S.data + '/' + S.branch + '/' + i.replace(/^\/+/, '')).replace(/%25/g, '%');
+  }
+  function sPage(it, slug) {
+    var t = esc(nLine(it.title)), d = esc(sCut(it.summary, 280)), im = esc(sImage(it)), u = '#novinky/' + slug;
+    return '<!doctype html>\n<html lang="cs">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<title>' + t + '</title>\n<meta name="description" content="' + d + '">\n<meta name="theme-color" content="#e0a43a">\n' +
+      '<meta property="og:type" content="article">\n<meta property="og:site_name" content="Re:Zone">\n<meta property="og:locale" content="cs_CZ">\n' +
+      '<meta property="og:title" content="' + t + '">\n<meta property="og:description" content="' + d + '">\n' +
+      '<meta property="og:url" content="' + WEB + 'novinky/' + slug + '">\n<meta property="og:image" content="' + im + '">\n<meta name="twitter:card" content="summary_large_image">\n' +
+      '<script>location.replace("../' + u + '");</script>\n' +
+      '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101010;color:#d9dcd6;font:18px/1.5 "Segoe UI",Arial,sans-serif}a{color:#e0a43a}</style>\n' +
+      '</head>\n<body><a href="../' + u + '">' + t + '</a></body>\n</html>\n';
+  }
+  function sSha(text) {
+    var b = new TextEncoder().encode(text), h = new TextEncoder().encode('blob ' + b.length + '\0'), a = new Uint8Array(h.length + b.length);
+    a.set(h); a.set(b, h.length);
+    return crypto.subtle.digest('SHA-1', a).then(function (d) { return [].map.call(new Uint8Array(d), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+  }
+  // old = adresa upravene nebo smazane novinky pred zmenou, at = jeji nove misto (-1 = smazana)
+  function sSync(text, old, at) {
+    var N = window.RZNEWS;
+    if (!N || !N.slugs || !N.parse) return Promise.resolve(0);
+    var items = N.parse(text), sl = N.slugs(items), want = {};
+    items.forEach(function (it, i) { want[sl[i]] = sPage(it, sl[i]); });
+    if (old && at >= 0 && !want[old]) want[old] = sPage(items[at], sl[at]);
+    var once = function () {
+      return api('/repos/' + S.repo + '/contents/novinky?ref=' + encodeURIComponent(S.branch) + '&t=' + Date.now()).catch(function (e) { if (e.status === 404) return []; throw e; }).then(function (list) {
+        var have = {}, files = [];
+        (Array.isArray(list) ? list : []).forEach(function (f) { have[f.path] = f.sha; });
+        return Promise.all(Object.keys(want).map(function (k) {
+          return sSha(want[k]).then(function (sha) { var p = 'novinky/' + k + '.html'; if (have[p] !== sha) files.push({ path: p, text: want[k] }); });
+        })).then(function () {
+          if (old && at < 0 && !want[old] && have['novinky/' + old + '.html']) files.push({ path: 'novinky/' + old + '.html', text: null });
+          return files.length ? commit(files, 'Web: náhled novinek pro Discord').then(function () { return files.length; }) : 0;
+        });
+      });
+    };
+    return once().catch(function (e) { if (e.status === 409 || e.status === 422) return once(); throw e; });
+  }
+  function sAfter(r) {
+    sSync(r.text, r.old, r.at).catch(function (e) { nToast('Náhled pro Discord se nevytvořil', 'Novinka je uložená, jen odkaz bude bez obrázku. ' + friendly(e)); });
+  }
   // change(items) upravi seznam a vrati index novinky (nebo -1), pri rozporu vyhodi chybu
-  function nCommit(change, message) {
+  function nCommit(change, message, key) {
     var once = function () {
       return nLoad().then(function (f) {
-        var items = nParse(f.text), at = change(items);
-        return nPut(items, f.sha, message).then(function (text) { return { text: text, at: at }; });
+        var items = nParse(f.text), old = key && window.RZNEWS.slugs ? window.RZNEWS.slugs(items)[nFind(items, key)] : '', at = change(items);
+        return nPut(items, f.sha, message).then(function (text) { return { text: text, at: at, old: old }; });
       });
     };
     return once().catch(function (e) { if (e.status === 409 || e.status === 422) return once(); throw e; });
@@ -568,7 +618,7 @@
   }
   function nShow(r) {
     window.RZNEWS.set(r.text);
-    var h = r.at >= 0 ? '#novinky/' + (r.at + 1) : '#novinky';
+    var sl = window.RZNEWS.slugs ? window.RZNEWS.slugs(window.RZNEWS.items()) : [], h = r.at >= 0 ? '#novinky/' + (sl[r.at] || r.at + 1) : '#novinky';
     if (location.hash !== h) location.hash = h;
   }
   function nToast(title, text) {
@@ -582,7 +632,7 @@
   ncss.textContent =
     '.nw-ed{font:600 14px/1 var(--body,sans-serif);background:#2a2418;color:var(--amber,#e0a43a);border:1px solid #5a4a26;border-radius:4px;padding:8px 12px;cursor:pointer}' +
     '.nw-ed:hover{background:#3a3020}' +
-    '.nw-head .nw-edbar{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}' +
+    '.nw-head .nw-edbar{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.nw-head .nw-share+.nw-edbar{margin-left:0}' +
     '.nw-toast{position:fixed;right:20px;bottom:20px;z-index:10001;max-width:380px;background:#1d2124;border:1px solid #2f3539;border-left:4px solid var(--amber,#e0a43a);border-radius:6px;padding:12px 16px;color:#d9dcd6;font:15px/1.45 var(--body,sans-serif);box-shadow:0 10px 30px #000a;cursor:pointer}.nw-toast b{display:block;color:#fff}' +
     '.nw-card,.nw-hero{position:relative}.nw-card>.nw-ed,.nw-hero>.nw-ed{position:absolute;right:10px;top:10px;z-index:2}' +
     '.rzed-nw{align-items:stretch;padding:0}.rzed-nw>div{max-width:none;max-height:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;overflow:hidden}' +
@@ -810,7 +860,7 @@
 
     function run(change, message, text) {
       busy++; sync(); say('Ukládám…');
-      nCommit(change, message).then(function (r) { finish(); nShow(r); nToast('Uloženo', text + ' Na webu ji ostatní uvidí do několika minut, v launcheru při další kontrole aktualizací.'); }, function (e) { busy--; sync(); say(nFriendly(e), true); });
+      nCommit(change, message, key).then(function (r) { finish(); nShow(r); sAfter(r); nToast('Uloženo', text + ' Na webu ji ostatní uvidí do několika minut, v launcheru při další kontrole aktualizací.'); }, function (e) { busy--; sync(); say(nFriendly(e), true); });
     }
     function save() {
       if (busy) return;
@@ -829,7 +879,7 @@
       nCommit(function (list) {
         var k = nFind(list, key); if (list.length < 2) throw new Error('Poslední novinku smazat nejde – přidej nejdřív jinou.');
         list.splice(k, 1); return -1;
-      }, 'Smazaná novinka: ' + nLine(items[at].title)).then(function (r) { finish(); nShow(r); nToast('Smazáno', 'Novinka zmizí z webu do několika minut, z launcheru při další kontrole aktualizací.'); },
+      }, 'Smazaná novinka: ' + nLine(items[at].title), key).then(function (r) { finish(); nShow(r); sAfter(r); nToast('Smazáno', 'Novinka zmizí z webu do několika minut, z launcheru při další kontrole aktualizací.'); },
         function (e) { busy--; sync(); say(nFriendly(e), true); });
     }
   }
@@ -844,7 +894,7 @@
       nLoad().then(function (f) { if (/^# /m.test(f.text) && !NW.form) window.RZNEWS.set(f.text); }, function () { /* zustane verejna verze */ });
     }
     if (!window.RZNEWS.items() || head.querySelector('.nw-edbar')) return;
-    var art = root.querySelector('.nw-art'), n = parseInt((decodeURIComponent(location.hash.slice(1)).split('/'))[1], 10) - 1;
+    var art = root.querySelector('.nw-art'), np = (decodeURIComponent(location.hash.slice(1)).split('/'))[1], n = window.RZNEWS.at ? window.RZNEWS.at(np) : parseInt(np, 10) - 1;
     head.appendChild(nel('div', 'nw-edbar', [
       art ? nBtn('✎ Upravit', 'nw-ed', function () { nOpen(n); }, 'Upravit tuhle novinku') : null,
       nBtn('+ Nová novinka', 'nw-ed', function () { nOpen(-1); }, 'Přidat novinku na web a do launcheru')]));

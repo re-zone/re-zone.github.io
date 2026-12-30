@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Re:Zone – příručka pro hráče</title>
+<meta name="description" content="Modpack pro S.T.A.L.K.E.R. Anomaly: původní trilogie i další příběhová DLC, vlastní launcher a kompletní čeština. Novinky, příručka a databáze.">
+<meta name="theme-color" content="#e0a43a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Re:Zone">
+<meta property="og:locale" content="cs_CZ">
+<meta property="og:title" content="Re:Zone – modpack pro S.T.A.L.K.E.R. Anomaly">
+<meta property="og:description" content="Původní trilogie i další příběhová DLC, vlastní launcher a kompletní čeština. Novinky, příručka a databáze na jednom místě.">
+<meta property="og:url" content="https://re-zone.github.io/">
+<meta property="og:image" content="https://raw.githubusercontent.com/AlzHighMr/ReZone/main/ReZone/background.jpg">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -563,6 +575,8 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 .nw-head h2 { margin: 0; }
 .nw-back { font: 600 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--amber); text-decoration: none; }
 .nw-back:hover { color: #fff; }
+.nw-share { margin-left: auto; font: 600 14px/1 var(--body); background: none; color: var(--amber); border: 1px solid #5a4a26; border-radius: 4px; padding: 8px 12px; cursor: pointer; }
+.nw-share:hover { background: #2a2418; color: #fff; }
 .nw-hero { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; border: 1px solid #2a2a2a; background: #0d0d0d; text-decoration: none; color: inherit; margin: 0 0 22px; }
 .nw-hero.noimg { grid-template-columns: minmax(0, 1fr); }
 .nw-hero .im { order: 2; min-width: 0; }
@@ -768,7 +782,7 @@ table.dbt tr[data-item]:hover td { background: #1a1a1a; }
 
     <section id="rezone">
       <h2><span class="n">01</span>Co je Re:Zone</h2>
-      <p>**Re:Zone mění S.T.A.L.K.E.R. Anomaly v úplně nový zážitek.** Přináší původní trilogii i další příběhová DLC a vlastní launcher, který se postará o instalaci a aktualizace. Vylepšuje zvuk, gunplay, grafiku i celkovou atmosféru a celý modpack je kompletně v češtině.</p>
+      <p><b>Re:Zone mění S.T.A.L.K.E.R. Anomaly v úplně nový zážitek.</b> Přináší původní trilogii i další příběhová DLC a vlastní launcher, který se postará o instalaci a aktualizace. Vylepšuje zvuk, gunplay, grafiku i celkovou atmosféru a celý modpack je kompletně v češtině.</p>
       <p><b>Potřebuješ vlastnit originální Call of Pripyat?</b> <br>Ne. S.T.A.L.K.E.R. Anomaly je samostatný mod zdarma a launcher ho stáhne sám.</p>
     </section>
 
@@ -2153,6 +2167,32 @@ function newsParse(text) {
   });
   return out;
 }
+/* stala adresa novinky z nadpisu (#novinky/re-zone-verze-1-1), cislo #novinky/1 funguje dal */
+function newsSlug(t) {
+  var s = String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
+  return !s ? 'novinka' : /^\d+$/.test(s) ? 'novinka-' + s : s;
+}
+function newsSlugs(items) {
+  var used = {}, out = [];
+  for (var i = items.length - 1; i >= 0; i--) { var b = newsSlug(items[i].title), s = b, n = 2; while (used[s]) s = b + '-' + n++; used[s] = 1; out[i] = s; }
+  return out;
+}
+function newsAt(n) {
+  if (n == null || n === '' || !NEWS.items) return -1;
+  if (/^\d+$/.test(n)) return NEWS.items[n - 1] ? n - 1 : -1;
+  return newsSlugs(NEWS.items).indexOf(n);
+}
+var NEWS_PAGE = {};        /* existuje stranka novinky/<adresa>.html s nahledem pro Discord? */
+function newsPage(s) {
+  if (NEWS_PAGE[s] === true || !/^https?:$/.test(location.protocol)) return;
+  fetch('novinky/' + s + '.html', { method: 'HEAD', cache: 'no-cache' }).then(function (r) { NEWS_PAGE[s] = r.ok; }, function () { NEWS_PAGE[s] = false; });
+}
+function newsShare(b) {
+  var s = b.dataset.share, ok = NEWS_PAGE[s] === true, here = location.href.split('#')[0], url = ok ? new URL('novinky/' + s, here).href : here + '#novinky/' + s, t = b.dataset.t || (b.dataset.t = b.textContent);
+  var say = function () { b.textContent = ok ? 'Zkopírováno ✓' : 'Zkopírováno, náhled se ještě připravuje'; clearTimeout(b._t); b._t = setTimeout(function () { b.textContent = t; }, 2500); };
+  if (!ok) newsPage(s);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(say, function () { prompt('Odkaz na novinku:', url); }); else prompt('Odkaz na novinku:', url);
+}
 var NEWS_LOCAL = {};       /* prave nahrane obrazky, nez je GitHub zacne rozdavat */
 function newsImg(i) { i = String(i || '').trim(); return !i ? '' : NEWS_LOCAL[i] ? NEWS_LOCAL[i] : /^https?:\/\//.test(i) ? i : NEWS_RAW + i.replace(/^\/+/, ''); }
 function newsInline(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
@@ -2205,27 +2245,29 @@ function newsDraw(n) {
     root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div><p class="nw-msg">' + (NEWS.err ? 'Novinky se nepodařilo načíst. Zkus to později nebo se podívej na Discord.' : 'Načítám novinky…') + '</p>';
     newsLoad(); return;
   }
-  var items = NEWS.items, i = n == null || n === '' ? -1 : parseInt(n, 10) - 1;
-  if (i >= 0 && items[i]) {
+  var items = NEWS.items, i = newsAt(n), sl = newsSlugs(items);
+  if (i >= 0) {
     var a = items[i], img = newsImg(a.image);
-    root.innerHTML = '<div class="nw-head"><a class="nw-back" href="#novinky">‹ Všechny novinky</a></div><article class="nw-art">' +
+    if (n !== sl[i] && window.history && history.replaceState) history.replaceState(null, '', '#novinky/' + sl[i]);
+    newsPage(sl[i]);
+    root.innerHTML = '<div class="nw-head"><a class="nw-back" href="#novinky">‹ Všechny novinky</a><button type="button" class="nw-share" data-share="' + sl[i] + '" title="Odkaz s obrázkem a nadpisem, třeba na Discord">Kopírovat odkaz</button></div><article class="nw-art">' +
       (img ? '<div class="nw-banner">' + newsPic(img, a.title) + '</div>' : '') +
       '<div class="nw-title"><h3>' + esc(a.title) + '</h3><span class="nw-date">' + esc(a.date) + '</span></div>' +
       (a.links.length ? '<div class="nw-links">' + a.links.map(function (l) { return '<a href="' + esc(l[1]) + '" target="_blank" rel="noopener">' + esc(l[0]) + ' ↗</a>'; }).join('') + '</div>' : '') +
       '<div class="nw-body">' + newsBody(a.body) + '</div>' +
-      '<div class="nw-nav">' + (items[i + 1] ? '<a href="#novinky/' + (i + 2) + '">‹ Starší</a>' : '') + (i > 0 ? '<a href="#novinky/' + i + '">Novější ›</a>' : '') + '</div></article>';
+      '<div class="nw-nav">' + (items[i + 1] ? '<a href="#novinky/' + sl[i + 1] + '">‹ Starší</a>' : '') + (i > 0 ? '<a href="#novinky/' + sl[i - 1] + '">Novější ›</a>' : '') + '</div></article>';
     return;
   }
   if (!items.length) { root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div><p class="nw-msg">Zatím žádné novinky.</p>'; return; }
   var f = items[0];
   root.innerHTML = '<div class="nw-head"><h2>Novinky</h2></div>' +
-    '<a class="nw-hero' + (f.image ? '' : ' noimg') + '" href="#novinky/1">' + (f.image ? '<div class="im">' + newsPic(newsImg(f.image), f.title) + '</div>' : '') + '<div class="in"><h3>' + esc(f.title) + '</h3><span class="nw-date">' + esc(f.date) + '</span><p>' + esc(f.summary) + '</p><span class="nw-more">Více</span></div></a>' +
+    '<a class="nw-hero' + (f.image ? '' : ' noimg') + '" href="#novinky/' + sl[0] + '">' + (f.image ? '<div class="im">' + newsPic(newsImg(f.image), f.title) + '</div>' : '') + '<div class="in"><h3>' + esc(f.title) + '</h3><span class="nw-date">' + esc(f.date) + '</span><p>' + esc(f.summary) + '</p><span class="nw-more">Více</span></div></a>' +
     (items.length > 1 ? '<div class="nw-grid">' + items.slice(1).map(function (a, k) {
-      return '<a class="nw-card" href="#novinky/' + (k + 2) + '"><div class="im">' + newsPic(newsImg(a.image), a.title) + '</div><div class="tx"><h4>' + esc(a.title) + '</h4><span class="nw-date">' + esc(a.date) + '</span><p>' + esc(a.summary.replace(/\n/g, ' ')) + '</p></div></a>';
+      return '<a class="nw-card" href="#novinky/' + sl[k + 1] + '"><div class="im">' + newsPic(newsImg(a.image), a.title) + '</div><div class="tx"><h4>' + esc(a.title) + '</h4><span class="nw-date">' + esc(a.date) + '</span><p>' + esc(a.summary.replace(/\n/g, ' ')) + '</p></div></a>';
     }).join('') + '</div>' : '');
 }
 window.RZNEWS = {       /* pro upravy.js (moderatori) */
-  items: function () { return NEWS.items; }, body: newsBody, yt: newsYt, img: newsImg, pic: newsPic, local: NEWS_LOCAL,
+  items: function () { return NEWS.items; }, body: newsBody, parse: newsParse, slugs: newsSlugs, at: newsAt, yt: newsYt, img: newsImg, pic: newsPic, local: NEWS_LOCAL,
   set: function (t) { NEWS.items = newsParse(t); NEWS.err = false; NEWS.own = true; if (document.body.dataset.view === 'news') newsRender((decodeURIComponent(location.hash.slice(1)).split('/'))[1]); }
 };
 function toTop() { var y = mast.offsetHeight; if (window.scrollY > y) window.scrollTo(0, y); }
@@ -2277,6 +2319,8 @@ document.addEventListener('click', function (e) {
   if (m) { st.mode = m.dataset.mode; store.set('mode', st.mode); dbRender(); return; }
   var th = e.target.closest('th[data-sort]');
   if (th) { var k = th.dataset.sort; if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = 1; } dbRender(); return; }
+  var sh = e.target.closest('[data-share]');
+  if (sh) { newsShare(sh); return; }
   var t = e.target.closest('[data-tool]');
   if (t) { e.preventDefault(); $('#cr-filter').value = DB.tools[t.dataset.tool]; cr.q = $('#cr-filter').value; crRender(); }
 });
@@ -3139,6 +3183,6 @@ document.addEventListener('click', function (e) {
   }).catch(function () { });
 })();
 </script>
-<script src="upravy.js?v=1.2" defer></script>
+<script src="upravy.js?v=1.5" defer></script>
 </body>
 </html>
