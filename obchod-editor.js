@@ -3,6 +3,7 @@
   'use strict';
   var X = window.RZ_ED, DB = window.RZ_PAGE.DB, BYID = window.RZ_PAGE.BYID, icon = window.RZ_PAGE.icon;
   var ls = function (k) { try { return sessionStorage.getItem(k) || localStorage.getItem(k); } catch (e) { return null; } };
+  if (window.RZ_ED_PATCH) window.RZ_ED_PATCH(X);
   var REPO = ls('rzed_repo') || 'AlzHighMr/ReZone', BRANCH = ls('rzed_branch') || 'main', TOKEN = ls('rzed_token');
   var STEP = 400, KEY = 'rz_obchod', KEYID = 'rz_obchod_id';
   var root = document.getElementById('view-edit');
@@ -15,7 +16,7 @@
   // ================================================================ předměty
   var EXT = {}; X.x.forEach(function (r) { EXT[r[0]] = { n: r[1], b: r[2] }; });
   var OWN = {}; try { OWN = JSON.parse(localStorage.getItem(KEYID) || '{}') || {}; } catch (e) { OWN = {}; }
-  var CATN = { zbrane: 'zbraně', munice: 'munice', obleky: 'obleky', helmy: 'helmy', medicina: 'lékařství', jidlo: 'jídlo', piti: 'pití', doplnky: 'doplňky', dily: 'díly', opravy: 'opravy', nastroje: 'nástroje', nabytek: 'nábytek', artefakty: 'artefakty', knihy: 'recepty a návody', granaty: 'granáty', noze: 'nože', zarizeni: 'zařízení', prislusenstvi: 'příslušenství', kontejnery: 'kontejnery', mutanti: 'z mutantů', haraburdi: 'harampádí', nasivky: 'nášivky', ukolove: 'úkolové', vylepseni: 'vylepšení', vlastni: 'vlastní', jine: 'ostatní' };
+  var CATN = { zbrane: RZ_T('zbraně'), munice: RZ_T('munice'), obleky: RZ_T('obleky'), helmy: RZ_T('helmy'), medicina: RZ_T('lékařství'), jidlo: RZ_T('jídlo'), piti: RZ_T('pití'), doplnky: RZ_T('doplňky'), dily: RZ_T('díly'), opravy: RZ_T('opravy'), nastroje: RZ_T('nástroje'), nabytek: RZ_T('nábytek'), artefakty: RZ_T('artefakty'), knihy: RZ_T('recepty a návody'), granaty: RZ_T('granáty'), noze: RZ_T('nože'), zarizeni: RZ_T('zařízení'), prislusenstvi: RZ_T('příslušenství'), kontejnery: RZ_T('kontejnery'), mutanti: RZ_T('z mutantů'), haraburdi: RZ_T('harampádí'), nasivky: RZ_T('nášivky'), ukolove: RZ_T('úkolové'), vylepseni: RZ_T('vylepšení'), vlastni: RZ_T('vlastní'), jine: RZ_T('ostatní') };
   function baseOf(id) { var e = EXT[id]; return (e && e.b) || null; }
   function known(id) { return !!(BYID[id] || DB.names[id] || EXT[id] || OWN[id] || X.books[id] !== undefined); }
   function name(id) {
@@ -39,7 +40,7 @@
     while (!s && b.split('_').length > 2) { b = b.slice(0, b.lastIndexOf('_')); s = icon(b, mh, mw); }      // ammo_..._bad apod.
     return s || '<span class="oe-noi" title="Bez ikonky">?</span>';
   }
-  var IDX = null, COL = new Intl.Collator('cs', { ignorePunctuation: true });
+  var IDX = null, COL = new Intl.Collator(RZ_LANG, { ignorePunctuation: true });
   function index() {
     if (IDX) return IDX;
     var seen = {}; IDX = [];
@@ -98,11 +99,11 @@
   function applyEdit(doc, e) {
     var ss = doc.secs.filter(function (x) { return x.n === e.s; }), hits = [];
     e.err = '';
-    if (!ss.length) { e.err = 'v souboru už není sekce [' + e.s + ']'; return doc; }
+    if (!ss.length) { e.err = RZ_T('v souboru už není sekce [') + e.s + ']'; return doc; }
     ss.forEach(function (x) { x.keys.forEach(function (k) { if (k.k === e.k) hits.push(k); }); });
     var L = doc.L.slice();
     if (e.d) {
-      if (!hits.length) { e.err = 'řádek už v souboru není'; return doc; }
+      if (!hits.length) { e.err = RZ_T('řádek už v souboru není'); return doc; }
       var del = {}; hits.forEach(function (k) { del[k.i] = 1; });
       return parse(tail(L.filter(function (x, i) { return !del[i]; }), doc));
     }
@@ -196,28 +197,28 @@
     return Promise.all(w).then(function () { return out; });
   }
   function loadGit() {
-    busy('Načítám aktuální Core z GitHubu…');
+    busy(RZ_T('Načítám aktuální Core z GitHubu…'));
     var src = { kind: 'git', ref: BRANCH, dir: X.dir, note: '' }, files = X.files.slice();
     return api('/commits/' + encodeURIComponent(BRANCH)).then(function (c) {
       src.ref = c.sha; src.date = c.commit && c.commit.committer && c.commit.committer.date;
       return api('/contents/ReZone/mods?ref=' + c.sha);
     }).then(function (l) {
       var d = l.filter(function (x) { return x.type === 'dir' && /\[ReZone\] Core$/i.test(x.name); })[0];
-      if (!d) throw new Error('v repozitáři není složka [ReZone] Core');
+      if (!d) throw new Error(RZ_T('v repozitáři není složka [ReZone] Core'));
       src.dir = d.name; return api('/git/trees/' + d.sha + '?recursive=1');
     }).then(function (t) {
       var l = t.tree.filter(function (x) { return x.type === 'blob' && x.path.indexOf('gamedata/') === 0 && wanted(x.path.slice(9)); }).map(function (x) { return x.path.slice(9); });
       if (l.length) files = l;
-    }).catch(function (e) { src.ref = BRANCH; src.date = null; src.note = 'Seznam souborů z GitHubu se nepovedlo zjistit (' + e.message + '), beru známé soubory z verze ' + X.core + '.'; })
+    }).catch(function (e) { src.ref = BRANCH; src.date = null; src.note = RZ_T('Seznam souborů z GitHubu se nepovedlo zjistit (') + e.message + RZ_T('), beru známé soubory z verze ') + X.core + '.'; })
       .then(function () {
         var n = 0, bs = {}, miss = [];
         return pool(files, 8, function (f) {
-          return fetch(raw(src.ref, src.dir, f)).then(function (r) { if (r.status === 404) { miss.push(f); return null; } if (!r.ok) throw new Error('GitHub vrátil chybu ' + r.status); return r.arrayBuffer(); })
-            .then(function (b) { if (b) bs[f] = dec(b); busy('Načítám aktuální Core z GitHubu… ' + (++n) + '/' + files.length); });
+          return fetch(raw(src.ref, src.dir, f)).then(function (r) { if (r.status === 404) { miss.push(f); return null; } if (!r.ok) throw new Error(RZ_T('GitHub vrátil chybu ') + r.status); return r.arrayBuffer(); })
+            .then(function (b) { if (b) bs[f] = dec(b); busy(RZ_T('Načítám aktuální Core z GitHubu… ') + (++n) + '/' + files.length); });
         }).then(function () {
           return fetch(raw(src.ref, src.dir, 'scripts/rezone_mcm.script')).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { var m = /VERSION\s*=\s*"([^"]+)"/.exec(t.slice(0, 400)); if (m) src.ver = m[1]; }, function () { });
-        }).then(function () { if (miss.length > files.length / 2) throw new Error('soubory Core na GitHubu nejsou'); start(src, bs); });
-      }).catch(function (e) { S.busy = ''; S.msg = 'Core se z GitHubu nepovedlo načíst: ' + e.message + '. Zkus to znovu, nebo otevři složku Core z počítače.'; render(); });
+        }).then(function () { if (miss.length > files.length / 2) throw new Error(RZ_T('soubory Core na GitHubu nejsou')); start(src, bs); });
+      }).catch(function (e) { S.busy = ''; S.msg = RZ_T('Core se z GitHubu nepovedlo načíst: ') + e.message + RZ_T('. Zkus to znovu, nebo otevři složku Core z počítače.'); render(); });
   }
   function dirChild(h0, n) { return h0.getDirectoryHandle(n).catch(function () { return null; }); }
   function findGamedata(h0, depth) {
@@ -252,30 +253,30 @@
   function loadDir() {
     if (!window.showDirectoryPicker) { pickFiles(); return; }
     window.showDirectoryPicker({ id: 'rezone-core', mode: 'readwrite' }).then(function (d) {
-      busy('Čtu složku ' + d.name + '…');
+      busy(RZ_T('Čtu složku ') + d.name + '…');
       return findGamedata(d, 4).then(function (g) {
-        if (!g) throw new Error('ve složce „' + d.name + '“ jsem nenašel mod [ReZone] Core. Vyber přímo jeho složku (tu, ve které je gamedata)');
+        if (!g) throw new Error(RZ_T('ve složce „') + d.name + RZ_T('“ jsem nenašel mod [ReZone] Core. Vyber přímo jeho složku (tu, ve které je gamedata)'));
         var bs = {}, src = { kind: 'dir', label: d.name, gd: g };
         return readTree(g, 'configs/items/trade', bs).then(function () { return readTree(g, 'configs/items/trade/presets', bs); }).then(function () { return readTree(g, 'configs/items/settings', bs); })
           .then(function () { return dirChild(g, 'scripts').then(function (s) { return s ? s.getFileHandle('rezone_mcm.script').then(function (x) { return x.getFile(); }).then(function (x) { return x.slice(0, 400).text(); }) : ''; }).then(function (t) { var m = /VERSION\s*=\s*"([^"]+)"/.exec(t); if (m) src.ver = m[1]; }).catch(function () { }); })
-          .then(function () { if (!bs[PD + 'trade_presets.ltx']) throw new Error('v té složce chybí configs\\items\\trade\\presets – je to opravdu ReZone Core?'); start(src, bs); });
+          .then(function () { if (!bs[PD + 'trade_presets.ltx']) throw new Error(RZ_T('v té složce chybí configs\\items\\trade\\presets – je to opravdu ReZone Core?')); start(src, bs); });
       });
-    }).catch(function (e) { S.busy = ''; if (e.name !== 'AbortError') S.msg = 'Složku se nepovedlo otevřít: ' + e.message + '.'; render(); });
+    }).catch(function (e) { S.busy = ''; if (e.name !== 'AbortError') S.msg = RZ_T('Složku se nepovedlo otevřít: ') + e.message + '.'; render(); });
   }
   function pickFiles() {
     var i = document.createElement('input'); i.type = 'file'; i.webkitdirectory = true; i.multiple = true;
     i.onchange = function () { useFiles([].slice.call(i.files)); }; i.click();
   }
   function useFiles(list) {
-    var bs = {}, src = { kind: 'files', label: 'složka z počítače' }, jobs = [];
-    busy('Čtu soubory…');
+    var bs = {}, src = { kind: 'files', label: RZ_T('složka z počítače') }, jobs = [];
+    busy(RZ_T('Čtu soubory…'));
     list.forEach(function (f) {
       var p = (f.webkitRelativePath || f.name).replace(/\\/g, '/'), at = p.search(/(^|\/)configs\/items\//);
       if (at >= 0) { var r = p.slice(at).replace(/^\//, ''); if (wanted(r) && !/\/(?!.*\[ReZone\] Core).*\[/i.test(p.slice(0, at))) jobs.push(f.arrayBuffer().then(function (b) { bs[r] = dec(b); })); }
       if (/scripts\/rezone_mcm\.script$/.test(p)) jobs.push(f.slice(0, 400).text().then(function (t) { var m = /VERSION\s*=\s*"([^"]+)"/.exec(t); if (m) src.ver = m[1]; }));
     });
     return Promise.all(jobs).then(function () {
-      if (!bs[PD + 'trade_presets.ltx']) { S.busy = ''; S.msg = 'Ve vybrané složce není ReZone Core (chybí configs\\items\\trade\\presets).'; render(); return; }
+      if (!bs[PD + 'trade_presets.ltx']) { S.busy = ''; S.msg = RZ_T('Ve vybrané složce není ReZone Core (chybí configs\\items\\trade\\presets).'); render(); return; }
       start(src, bs);
     });
   }
@@ -290,17 +291,17 @@
       put(e.f, e.s, e.k, e.d ? null : e.v, e.lab, e.mk);
     });
     rebuild(); IDX = null; saveDraft();
-    if (S.ed.length) toast('Obnovil jsem ti ' + pl(S.ed.length, 'rozdělanou změnu', 'rozdělané změny', 'rozdělaných změn') + ' z minula.');
+    if (S.ed.length) toast(RZ_T('Obnovil jsem ti ') + pl(S.ed.length, RZ_T('rozdělanou změnu'), RZ_T('rozdělané změny'), RZ_T('rozdělaných změn')) + RZ_T(' z minula.'));
     render();
   }
 
   // ================================================================ význam souborů
-  var FAC = { stalker: 'Samotáři', bandit: 'Bandité', army: 'Armáda', dolg: 'Povinnost', freedom: 'Svoboda', csky: 'Jasná obloha', isg: 'ISG', killer: 'Žoldáci', monolith: 'Monolit', greh: 'Hřích', renegade: 'Odpadlíci', ecolog: 'Ekologové' };
-  var GN = { rz_wp: ['Zbraně WP (východní)', 0], rz_nato: ['Zbraně NATO (západní)', 1], rz_att: ['Doplňky na zbraně', 2], rz_out_helm: ['Helmy', 3], rz_out_neutral: ['Obleky pro všechny', 4], rz_out_wp: ['Obleky u strany WP', 5], rz_out_nato: ['Obleky u strany NATO', 6], rz_barman: ['Barmani', 40], rz_medic: ['Lékaři', 41], rz_mechanic: ['Mechanici', 42], rz_ecolog: ['Vědci', 43], rz_butcher: ['Řezník a lesník', 44], hideout_furniture: ['Nábytek do úkrytu', 45], common_stock: ['Společný základ všech', 46] };
-  var LABN = { pistols: 'Pistole', shotguns: 'Brokovnice', smg: 'Samopaly', assault_rifle: 'Útočné pušky', rifles: 'Pušky', snipers: 'Odstřelovací pušky', machine_guns: 'Kulomety', launchers: 'Granátomety', ammo: 'Munice', melee: 'Nože a sekery', explosives: 'Granáty a miny', optics: 'Zaměřovače', silencers: 'Tlumiče', grenade_launchers: 'Podvěsné granátomety', kits: 'Sady', weapons: 'Frakční a speciální zbraně', outfits: 'Obleky', helmets: 'Helmy', backpacks: 'Batohy', meds: 'Léky', drinks: 'Pití', food: 'Jídlo', smokes: 'Kuřivo', camping: 'Táboření', devices: 'Zařízení', detectors: 'Detektory', belt: 'Na opasek', containers: 'Kontejnery', exo: 'Exoskelety', recipes: 'Recepty', tools: 'Nástroje', repair_kits: 'Opravné sady', crafting: 'Suroviny na výrobu', misc: 'Ostatní', mutant_food: 'Maso', mutant_parts: 'Z mutantů', furniture: 'Nábytek', storage: 'Úložné', workshop: 'Dílna', electronics: 'Elektronika', lights: 'Světla', walls_doors: 'Zdi a dveře', security: 'Zabezpečení', decor: 'Dekorace' };
+  var FAC = { stalker: RZ_T('Samotáři'), bandit: RZ_T('Bandité'), army: RZ_T('Armáda'), dolg: RZ_T('Povinnost'), freedom: RZ_T('Svoboda'), csky: RZ_T('Jasná obloha'), isg: 'ISG', killer: RZ_T('Žoldáci'), monolith: RZ_T('Monolit'), greh: RZ_T('Hřích'), renegade: RZ_T('Odpadlíci'), ecolog: RZ_T('Ekologové') };
+  var GN = { rz_wp: [RZ_T('Zbraně WP (východní)'), 0], rz_nato: [RZ_T('Zbraně NATO (západní)'), 1], rz_att: [RZ_T('Doplňky na zbraně'), 2], rz_out_helm: [RZ_T('Helmy'), 3], rz_out_neutral: [RZ_T('Obleky pro všechny'), 4], rz_out_wp: [RZ_T('Obleky u strany WP'), 5], rz_out_nato: [RZ_T('Obleky u strany NATO'), 6], rz_barman: [RZ_T('Barmani'), 40], rz_medic: [RZ_T('Lékaři'), 41], rz_mechanic: [RZ_T('Mechanici'), 42], rz_ecolog: [RZ_T('Vědci'), 43], rz_butcher: [RZ_T('Řezník a lesník'), 44], hideout_furniture: [RZ_T('Nábytek do úkrytu'), 45], common_stock: [RZ_T('Společný základ všech'), 46] };
+  var LABN = { pistols: RZ_T('Pistole'), shotguns: RZ_T('Brokovnice'), smg: RZ_T('Samopaly'), assault_rifle: RZ_T('Útočné pušky'), rifles: RZ_T('Pušky'), snipers: RZ_T('Odstřelovací pušky'), machine_guns: RZ_T('Kulomety'), launchers: RZ_T('Granátomety'), ammo: RZ_T('Munice'), melee: RZ_T('Nože a sekery'), explosives: RZ_T('Granáty a miny'), optics: RZ_T('Zaměřovače'), silencers: RZ_T('Tlumiče'), grenade_launchers: RZ_T('Podvěsné granátomety'), kits: RZ_T('Sady'), weapons: RZ_T('Frakční a speciální zbraně'), outfits: RZ_T('Obleky'), helmets: RZ_T('Helmy'), backpacks: RZ_T('Batohy'), meds: RZ_T('Léky'), drinks: RZ_T('Pití'), food: RZ_T('Jídlo'), smokes: RZ_T('Kuřivo'), camping: RZ_T('Táboření'), devices: RZ_T('Zařízení'), detectors: RZ_T('Detektory'), belt: RZ_T('Na opasek'), containers: RZ_T('Kontejnery'), exo: RZ_T('Exoskelety'), recipes: RZ_T('Recepty'), tools: RZ_T('Nástroje'), repair_kits: RZ_T('Opravné sady'), crafting: RZ_T('Suroviny na výrobu'), misc: RZ_T('Ostatní'), mutant_food: RZ_T('Maso'), mutant_parts: RZ_T('Z mutantů'), furniture: RZ_T('Nábytek'), storage: RZ_T('Úložné'), workshop: RZ_T('Dílna'), electronics: RZ_T('Elektronika'), lights: RZ_T('Světla'), walls_doors: RZ_T('Zdi a dveře'), security: RZ_T('Zabezpečení'), decor: RZ_T('Dekorace') };
   var SUBL = { 'Pistole': 'pistols', 'Brokovnice': 'shotguns', 'Samopaly': 'smg', 'Útočné pušky': 'assault_rifle', 'Odstřelovací pušky': 'snipers', 'Granátomety': 'launchers', 'Zaměřovače': 'optics', 'Tlumiče': 'silencers', 'Podvěsné granátomety': 'grenade_launchers', 'Dalekohledy a detektory': 'devices' };
   var CATL = { zbrane: 'rifles', munice: 'ammo', obleky: 'outfits', helmy: 'helmets', medicina: 'meds', piti: 'drinks', jidlo: 'food', knihy: 'recipes', opravy: 'repair_kits', dily: 'crafting', nabytek: 'furniture', granaty: 'explosives', noze: 'melee', prislusenstvi: 'belt', kontejnery: 'containers', zarizeni: 'devices', nastroje: 'tools', doplnky: 'optics', mutanti: 'mutant_parts' };
-  function labName(l) { return LABN[l] || (l ? l : 'Bez kategorie'); }
+  function labName(l) { return LABN[l] || (l ? l : RZ_T('Bez kategorie')); }
   function bn(f) { return f.slice(f.lastIndexOf('/') + 1); }
   function isPreset(f) { return f.indexOf(PD) === 0; }
   function goods(f, s) {                          // je sekce seznam zboží?
@@ -314,12 +315,12 @@
       S.docs[f].secs.forEach(function (s) {
         if (!goods(f, s)) return;
         var m = /^(.*?)_t(\d+)$/.exec(s.n), g = m ? m[1] : s.n, t = m ? +m[2] : 1;
-        if (!by[g]) { var o = /^rz_out_(.+)$/.exec(g), n = GN[g] || (o && [(FAC[o[1]] || o[1]) + ' – výstroj a zbraně', 10 + Object.keys(FAC).indexOf(o[1])]) || [g, 60]; by[g] = { id: g, name: n[0], ord: n[1], secs: [] }; out.push(by[g]); }
+        if (!by[g]) { var o = /^rz_out_(.+)$/.exec(g), n = GN[g] || (o && [(FAC[o[1]] || o[1]) + RZ_T(' – výstroj a zbraně'), 10 + Object.keys(FAC).indexOf(o[1])]) || [g, 60]; by[g] = { id: g, name: n[0], ord: n[1], secs: [] }; out.push(by[g]); }
         by[g].secs.push({ f: f, s: s, t: t, n: s.n });
       });
     });
     out.forEach(function (g) { g.secs.sort(function (a, b) { return a.t - b.t; }); });
-    out.sort(function (a, b) { return a.ord - b.ord || a.name.localeCompare(b.name, 'cs'); });
+    out.sort(function (a, b) { return a.ord - b.ord || a.name.localeCompare(b.name, RZ_LANG); });
     return (C.groups = out);
   }
   var TN = {}; X.traders.forEach(function (t) { TN[t[0]] = { name: t[1], where: t[2], fac: t[3] }; });
@@ -329,10 +330,10 @@
     Object.keys(S.docs).forEach(function (f) {
       if (f.indexOf(TD) !== 0 || isPreset(f) || /^mod_/.test(bn(f))) return;
       var d = S.docs[f]; if (!d.secs.some(function (s) { return s.n === 'trader'; }) || !d.secs.some(function (s) { return goods(f, s); })) return;
-      var i = TN[bn(f)] || { name: bn(f).replace(/\.ltx$/, ''), where: '', fac: 'ostatní' };
+      var i = TN[bn(f)] || { name: bn(f).replace(/\.ltx$/, ''), where: '', fac: RZ_T('ostatní') };
       out.push({ f: f, id: bn(f).slice(0, -4), name: i.name, where: i.where, fac: i.fac });
     });
-    out.sort(function (a, b) { return a.name.localeCompare(b.name, 'cs'); });
+    out.sort(function (a, b) { return a.name.localeCompare(b.name, RZ_LANG); });
     return (C.traders = out);
   }
   function trader(id) { return traders().filter(function (t) { return t.id === id; })[0]; }
@@ -365,10 +366,10 @@
     var rk = {}; Object.keys(th).map(Number).sort(function (a, b) { return a - b; }).forEach(function (x, i) { rk[x] = (i + 1) * STEP; });
     var lab = {}; v.replace(/(\{[^}]*\})\s*(\w+)/g, function (m, c, s) {
       var g = /actor_goodwill_ge\(\w+:(\d+)\)/.exec(c), k = /toolkit_task_done\((\d)\)/.exec(c), p = [];
-      if (k) p.push(k[1] + '. sada nářadí'); if (/drugkit_task_done/.test(c)) p.push('sada na drogy'); if (g) p.push('pověst ' + rk[+g[1]]);
+      if (k) p.push(k[1] + RZ_T('. sada nářadí')); if (/drugkit_task_done/.test(c)) p.push(RZ_T('sada na drogy')); if (g) p.push(RZ_T('pověst ') + rk[+g[1]]);
       s = s.toLowerCase(); if (p.length && (!lab[s] || g)) lab[s] = p.join(' + ');
     });
-    var out = d.secs.filter(function (s) { return goods(t.f, s) && !s.m; }).map(function (s) { return { n: s.n, f: t.f, s: s, t: num(s.n), label: lab[s.n] || (num(s.n) > 1 ? 'úroveň ' + num(s.n) : 'od začátku') }; });
+    var out = d.secs.filter(function (s) { return goods(t.f, s) && !s.m; }).map(function (s) { return { n: s.n, f: t.f, s: s, t: num(s.n), label: lab[s.n] || (num(s.n) > 1 ? RZ_T('úroveň ') + num(s.n) : RZ_T('od začátku')) }; });
     out.sort(function (a, b) { return a.t - b.t; });
     return (C.lev[t.f] = out);
   }
@@ -415,22 +416,22 @@
   // upozornění k položce v sekci (jen informace, nic neblokuje)
   function warns(f, n, id) {
     var w = [], us = isPreset(f) ? usersOf(n) : traders().filter(function (t) { return t.f === f || mods(t.f).indexOf(f) >= 0; });
-    if (!known(id)) w.push('ID <b>' + h(id) + '</b> neznám – pokud v modpacku není, hra ho v obchodě tiše přeskočí.');
+    if (!known(id)) w.push('ID <b>' + h(id) + RZ_T('</b> neznám – pokud v modpacku není, hra ho v obchodě tiše přeskočí.'));
     var m = /^rz_(wp|nato)_t(\d)/.exec(n), sd = sideOf(id);
-    if (m && cat(id) === 'zbrane' && sd && sd.indexOf(m[1]) < 0) w.push('Zbraň už je v sadě <b>' + (m[1] === 'wp' ? 'NATO' : 'WP') + '</b> – prodávaly by ji obě strany.');
+    if (m && cat(id) === 'zbrane' && sd && sd.indexOf(m[1]) < 0) w.push(RZ_T('Zbraň už je v sadě <b>') + (m[1] === 'wp' ? 'NATO' : 'WP') + RZ_T('</b> – prodávaly by ji obě strany.'));
     var pre = isPreset(f); if (pre) us = us.filter(function (t) { return !never(t, n); });
     var b = us.filter(function (t) { return barred(t.f, id); });
-    if (b.length && !pre) w.push('Tenhle obchodník prodává jen vyjmenované věci, takže mu ji rovnou povolím.');
-    else if (b.length) w.push((b.length === us.length ? 'Tahle věc se tu neprodá' : 'Neprodá ji ' + h(b.slice(0, 4).map(function (t) { return t.name; }).join(', '))) + ' – je na seznamu věcí, se kterými ' + (b.length === 1 ? 'obchodník' : 'obchodníci') + ' neobchoduje' + (b.length === 1 ? '' : 'jí') + '.');
+    if (b.length && !pre) w.push(RZ_T('Tenhle obchodník prodává jen vyjmenované věci, takže mu ji rovnou povolím.'));
+    else if (b.length) w.push((b.length === us.length ? RZ_T('Tahle věc se tu neprodá') : RZ_T('Neprodá ji ') + h(b.slice(0, 4).map(function (t) { return t.name; }).join(', '))) + RZ_T(' – je na seznamu věcí, se kterými ') + (b.length === 1 ? RZ_T('obchodník') : RZ_T('obchodníci')) + RZ_T(' neobchoduje') + (b.length === 1 ? '' : RZ_T('jí')) + '.');
     var am = ammoOf(id);
     if (am.length) {
       var na = us.filter(function (t) { var l = levels(t), all = {}; l.forEach(function (x) { var q = stock(t.f, x.n); Object.keys(q).forEach(function (k) { if (val(q[k].v).c) all[k] = 1; }); }); return !am.some(function (a) { return all[a]; }); });
-      if (na.length) w.push('Náboje do ní (' + h(am.slice(0, 2).map(name).join(', ')) + (am.length > 2 ? '…' : '') + ') neprodává ' + h(na.slice(0, 4).map(function (t) { return t.name; }).join(', ')) + (na.length > 4 ? ' a další' : '') + '.');
+      if (na.length) w.push(RZ_T('Náboje do ní (') + h(am.slice(0, 2).map(name).join(', ')) + (am.length > 2 ? '…' : '') + RZ_T(') neprodává ') + h(na.slice(0, 4).map(function (t) { return t.name; }).join(', ')) + (na.length > 4 ? RZ_T(' a další') : '') + '.');
     }
     var oth = where(id).filter(function (r) { return !(r.f === f && r.s === n) && val(r.v).c; });
     var chain = {}; us.forEach(function (t) { levels(t).forEach(function (l) { reach(t.f, l.n, chain); }); });
     var dup = oth.filter(function (r) { return isPreset(r.f) ? chain[r.s] : us.some(function (t) { return t.f === r.f; }); });
-    if (dup.length) w.push('Už je v: ' + h(dup.slice(0, 4).map(function (r) { return secTitle(r.f, r.s); }).join('; ')) + (dup.length > 4 ? ' a dalších' : '') + ' – vyšší úroveň přepíše nižší.');
+    if (dup.length) w.push(RZ_T('Už je v: ') + h(dup.slice(0, 4).map(function (r) { return secTitle(r.f, r.s); }).join('; ')) + (dup.length > 4 ? RZ_T(' a dalších') : '') + RZ_T(' – vyšší úroveň přepíše nižší.'));
     return w;
   }
 
@@ -461,9 +462,9 @@
     if (X.van.some(function (v) { return v[0] === r.s && v[1] === r.k; })) { var f = craftHome(r.s); if (f) put(f, r.s, '!' + r.k, ''); }
   }
   function freeKey(tab, id, own) { var a = 'xyzabcdefghijklmnopqrstuvw'; for (var i = 0; i < a.length; i++) { var k = a[i] + '_' + id; if (k === own || !recipes().some(function (r) { return r.s === tab && r.k === k; })) return k; } return 'x_' + id; }
-  function toolName(n) { return DB.tools[n] || 'nástroj ' + n; }
-  function bookName(b) { return /_0$/.test(b) || !b ? 'umíš od začátku' : name(b); }
-  function packs(id, n) { var p = X.pack[id]; return p ? pl(n, 'balení', 'balení', 'balení') + ' = ' + n * p + ' ks' : ''; }
+  function toolName(n) { return DB.tools[n] || RZ_T('nástroj ') + n; }
+  function bookName(b) { return /_0$/.test(b) || !b ? RZ_T('umíš od začátku') : name(b); }
+  function packs(id, n) { var p = X.pack[id]; return p ? pl(n, RZ_T('balení'), RZ_T('balení'), RZ_T('balení')) + ' = ' + n * p + RZ_T(' ks') : ''; }
 
   // ================================================================ vzhled
   var css = [
@@ -530,20 +531,20 @@
   function popPlace() { if (!pf) return; var r = pf.getBoundingClientRect(), be = innerHeight - r.bottom; pop.style.left = Math.max(6, Math.min(r.left, innerWidth - Math.max(r.width, 380) - 6)) + 'px'; pop.style.width = Math.min(innerWidth - 12, Math.max(r.width, 380)) + 'px'; if (be < 260 && r.top > be) { pop.style.top = ''; pop.style.bottom = (innerHeight - r.top + 3) + 'px'; pop.style.maxHeight = Math.min(340, r.top - 10) + 'px'; } else { pop.style.bottom = ''; pop.style.top = (r.bottom + 3) + 'px'; pop.style.maxHeight = Math.min(340, be - 12) + 'px'; } }
   function popShow(inp) {
     pf = inp; var q = inp.value.trim(); pls = q ? find(q, null, 40) : []; pi = 0;
-    var htm = pls.map(function (e, i) { var c = where(e.id).filter(function (r) { return val(r.v).c; }).length; return '<div class="pi' + (i ? '' : ' on') + '" data-i="' + i + '"><div class="ic">' + pic(e.id, 26, 50) + '</div><span class="t"><b>' + h(e.n) + '</b><small>' + h(e.id) + '</small></span><em>' + (c ? c + '× v obchodě' : h(CATN[e.c] || '')) + '</em></div>'; }).join('');
-    if (pls.total > pls.length) htm += '<div class="none">…a dalších ' + (pls.total - pls.length) + ', napiš víc z názvu nebo ID</div>';
+    var htm = pls.map(function (e, i) { var c = where(e.id).filter(function (r) { return val(r.v).c; }).length; return '<div class="pi' + (i ? '' : ' on') + '" data-i="' + i + '"><div class="ic">' + pic(e.id, 26, 50) + '</div><span class="t"><b>' + h(e.n) + '</b><small>' + h(e.id) + '</small></span><em>' + (c ? c + RZ_T('× v obchodě') : h(CATN[e.c] || '')) + '</em></div>'; }).join('');
+    if (pls.total > pls.length) htm += RZ_T('<div class="none">…a dalších ') + (pls.total - pls.length) + RZ_T(', napiš víc z názvu nebo ID</div>');
     var id = q.toLowerCase();
-    if (/^[a-z0-9_.\-+]{3,}$/.test(id) && /_/.test(id) && !known(id)) { pls.push({ id: id, n: id }); htm += '<div class="pi" data-i="' + (pls.length - 1) + '"><div class="ic"><span class="oe-noi">+</span></div><span class="t"><b>Použít ID „' + h(id) + '“</b><small>v databázi není – zkontroluj, že ho modpack zná</small></span></div>'; }
-    if (!htm) htm = '<div class="none">' + (q ? 'Nic nenalezeno – zkus jiný název nebo ID.' : 'Piš název (i bez háčků) nebo ID, třeba „akm“ nebo „wpn_svd“.') + '</div>';
+    if (/^[a-z0-9_.\-+]{3,}$/.test(id) && /_/.test(id) && !known(id)) { pls.push({ id: id, n: id }); htm += '<div class="pi" data-i="' + (pls.length - 1) + RZ_T('"><div class="ic"><span class="oe-noi">+</span></div><span class="t"><b>Použít ID „') + h(id) + RZ_T('“</b><small>v databázi není – zkontroluj, že ho modpack zná</small></span></div>'); }
+    if (!htm) htm = '<div class="none">' + (q ? RZ_T('Nic nenalezeno – zkus jiný název nebo ID.') : RZ_T('Piš název (i bez háčků) nebo ID, třeba „akm“ nebo „wpn_svd“.')) + '</div>';
     pop.innerHTML = htm; pop.hidden = false; popPlace();
   }
   function popMark() { [].forEach.call(pop.querySelectorAll('.pi'), function (d) { var on = +d.dataset.i === pi; d.classList.toggle('on', on); if (on) d.scrollIntoView({ block: 'nearest' }); }); }
   function pickSet(inp, id) { inp.dataset.id = id || ''; inp.value = id ? name(id) : ''; hint(inp); inp.dispatchEvent(new CustomEvent('pick', { bubbles: true })); }
-  function hint(inp) { var s = inp.parentNode.querySelector('small'); if (!s) return; var id = inp.dataset.id, t = inp.value.trim(); s.className = !id && t ? 'bad' : ''; s.textContent = id ? id : t ? 'vyber z nabídky' : ''; }
+  function hint(inp) { var s = inp.parentNode.querySelector('small'); if (!s) return; var id = inp.dataset.id, t = inp.value.trim(); s.className = !id && t ? 'bad' : ''; s.textContent = id ? id : t ? RZ_T('vyber z nabídky') : ''; }
   pop.addEventListener('mousedown', function (e) { var d = e.target.closest('.pi'); if (!d || !pf) return; e.preventDefault(); var i = pf; pickSet(i, pls[+d.dataset.i].id); popClose(); });
   window.addEventListener('resize', popPlace);
   document.addEventListener('scroll', function (e) { if (pf && e.target !== pop) popPlace(); }, true);
-  function pickHtml(id, ph, cls) { return '<span class="oe-pk ' + (cls || '') + '"><input autocomplete="off" spellcheck="false" placeholder="' + h(ph || 'Název nebo ID…') + '" data-id="' + h(id || '') + '" value="' + h(id ? name(id) : '') + '"><small>' + h(id || '') + '</small></span>'; }
+  function pickHtml(id, ph, cls) { return '<span class="oe-pk ' + (cls || '') + '"><input autocomplete="off" spellcheck="false" placeholder="' + h(ph || RZ_T('Název nebo ID…')) + '" data-id="' + h(id || '') + '" value="' + h(id ? name(id) : '') + '"><small>' + h(id || '') + '</small></span>'; }
   function isPick(t) { return t && t.tagName === 'INPUT' && t.parentNode && t.parentNode.classList.contains('oe-pk'); }
   document.addEventListener('focusin', function (e) { if (isPick(e.target)) { if (e.target.dataset.id) e.target.select(); else popShow(e.target); } });
   document.addEventListener('focusout', function (e) { if (isPick(e.target) && pf === e.target) setTimeout(function () { if (pf === e.target && document.activeElement !== e.target) popClose(); }, 120); });
@@ -562,7 +563,7 @@
     qa('#oe-db a').forEach(function (a) { a.classList.toggle('on', a.dataset.t === 'editor'); });
     if (S.busy || !S.docs) {
       q1('#oe-side').innerHTML = '';
-      m.innerHTML = head() + (S.busy ? '<div class="oe-src"><div class="g" id="oe-busy">' + h(S.busy) + '</div></div>' : '<div class="oe-src bad"><div class="g">' + h(S.msg || 'Core ještě není načtený.') + '</div><button class="oe-b" data-a="git">Načíst z GitHubu</button><button class="oe-b" data-a="dir">Otevřít složku Core</button></div>');
+      m.innerHTML = head() + (S.busy ? '<div class="oe-src"><div class="g" id="oe-busy">' + h(S.busy) + '</div></div>' : '<div class="oe-src bad"><div class="g">' + h(S.msg || RZ_T('Core ještě není načtený.')) + RZ_T('</div><button class="oe-b" data-a="git">Načíst z GitHubu</button><button class="oe-b" data-a="dir">Otevřít složku Core</button></div>'));
       bar(); return;
     }
     var b = S.tab === 'vyroba' ? craftView() : S.tab === 'id' ? idView() : tradeView();
@@ -572,46 +573,46 @@
     if (keep) window.scrollTo({ top: y, behavior: 'instant' });
     if (act && act.id && document.getElementById(act.id)) document.getElementById(act.id).focus();
   }
-  function head() { return '<h2 class="oe-h">Editor obchodu a výroby</h2><p class="oe-sub">Uprav, co obchodníci prodávají a co jde vyrobit. Na konci si stáhneš hotové soubory pro ReZone Core, nebo je uložíš rovnou do své složky.</p>'; }
+  function head() { return RZ_T('<h2 class="oe-h">Editor obchodu a výroby</h2><p class="oe-sub">Uprav, co obchodníci prodávají a co jde vyrobit. Na konci si stáhneš hotové soubory pro ReZone Core, nebo je uložíš rovnou do své složky.</p>'); }
   function srcBox() {
-    var s = S.src, t = s.kind === 'git' ? 'Core ' + (s.ver || '') + ' z GitHubu' + (s.date ? ', stav z ' + new Date(s.date).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') : 'Core ' + (s.ver || '') + ' ze složky „' + s.label + '“';
-    return '<div class="oe-src' + (s.note ? ' bad' : '') + '"><div class="g"><b>' + h(t) + '</b><small>' + h(s.note || (s.kind === 'dir' ? 'Změny jde uložit přímo do téhle složky.' : s.kind === 'git' ? 'Máš novější Core v počítači? Otevři jeho složku, ať upravuješ ji.' : 'Prohlížeč neumí zapisovat do složky, změny si stáhneš jako ZIP.')) + '</small></div>' +
-      '<button class="oe-b sm" data-a="git">' + (s.kind === 'git' ? 'Načíst znovu' : 'Vzít Core z GitHubu') + '</button><button class="oe-b sm" data-a="dir">Otevřít složku Core</button></div>' +
-      (S.lost.length ? '<div class="oe-src bad"><div class="g">' + pl(S.lost.length, 'rozdělaná změna', 'rozdělané změny', 'rozdělaných změn') + ' z minula v téhle verzi Core nemá kam přijít: ' + h(S.lost.slice(0, 6).map(function (e) { return name(e.k.replace(/^!?[a-z]_(?=\w)/, function (x) { return e.f.indexOf(CD) === 0 ? '' : x; })) + ' (' + e.s + ')'; }).join(', ')) + '</div></div>' : '');
+    var s = S.src, t = s.kind === 'git' ? 'Core ' + (s.ver || '') + RZ_T(' z GitHubu') + (s.date ? RZ_T(', stav z ') + new Date(s.date).toLocaleString(RZ_LOC, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') : 'Core ' + (s.ver || '') + RZ_T(' ze složky „') + s.label + '“';
+    return '<div class="oe-src' + (s.note ? ' bad' : '') + '"><div class="g"><b>' + h(t) + '</b><small>' + h(s.note || (s.kind === 'dir' ? RZ_T('Změny jde uložit přímo do téhle složky.') : s.kind === 'git' ? RZ_T('Máš novější Core v počítači? Otevři jeho složku, ať upravuješ ji.') : RZ_T('Prohlížeč neumí zapisovat do složky, změny si stáhneš jako ZIP.'))) + '</small></div>' +
+      '<button class="oe-b sm" data-a="git">' + (s.kind === 'git' ? RZ_T('Načíst znovu') : RZ_T('Vzít Core z GitHubu')) + RZ_T('</button><button class="oe-b sm" data-a="dir">Otevřít složku Core</button></div>') +
+      (S.lost.length ? '<div class="oe-src bad"><div class="g">' + pl(S.lost.length, RZ_T('rozdělaná změna'), RZ_T('rozdělané změny'), RZ_T('rozdělaných změn')) + RZ_T(' z minula v téhle verzi Core nemá kam přijít: ') + h(S.lost.slice(0, 6).map(function (e) { return name(e.k.replace(/^!?[a-z]_(?=\w)/, function (x) { return e.f.indexOf(CD) === 0 ? '' : x; })) + ' (' + e.s + ')'; }).join(', ')) + '</div></div>' : '');
   }
-  function tabsHtml() { return '<div class="oe-tabs"><a href="#editor/obchod/' + h(S.grp) + '" class="' + (S.tab === 'obchod' ? 'on' : '') + '">Obchod</a><a href="#editor/vyroba/' + h(S.ctab) + '" class="' + (S.tab === 'vyroba' ? 'on' : '') + '">Výroba</a><a href="#editor/id" class="' + (S.tab === 'id' ? 'on' : '') + '">Databáze předmětů</a></div>'; }
+  function tabsHtml() { return '<div class="oe-tabs"><a href="#editor/obchod/' + h(S.grp) + '" class="' + (S.tab === 'obchod' ? 'on' : '') + RZ_T('">Obchod</a><a href="#editor/vyroba/') + h(S.ctab) + '" class="' + (S.tab === 'vyroba' ? 'on' : '') + RZ_T('">Výroba</a><a href="#editor/id" class="') + (S.tab === 'id' ? 'on' : '') + RZ_T('">Databáze předmětů</a></div>'); }
   function edCount(fn) { return S.ed.filter(fn).length; }
   function side() {
     var c = function (n) { return n ? ' <span class="c" style="background:#3a2f17;color:var(--amber)">' + n + '</span>' : ''; };
     if (S.tab === 'vyroba') {
-      var r = recipes(); return '<h5>Záložky dílny</h5>' + ctabs().map(function (t) { return '<a href="#editor/vyroba/' + t[0] + '" class="' + (S.ctab === t[0] ? 'on' : '') + '">' + h(t[1]) + ' <span class="c">' + r.filter(function (x) { return x.s === t[0]; }).length + '</span></a>'; }).join('');
+      var r = recipes(); return RZ_T('<h5>Záložky dílny</h5>') + ctabs().map(function (t) { return '<a href="#editor/vyroba/' + t[0] + '" class="' + (S.ctab === t[0] ? 'on' : '') + '">' + h(t[1]) + ' <span class="c">' + r.filter(function (x) { return x.s === t[0]; }).length + '</span></a>'; }).join('');
     }
     if (S.tab === 'id') {
       var by = {}; index().forEach(function (e) { by[e.c] = (by[e.c] || 0) + 1; });
-      return '<h5>Druh</h5><a href="#editor/id" class="' + (S.idc ? '' : 'on') + '">Všechno <span class="c">' + index().length + '</span></a>' + Object.keys(CATN).filter(function (k) { return by[k]; }).map(function (k) { return '<a href="#editor/id/' + k + '" class="' + (S.idc === k ? 'on' : '') + '">' + h(CATN[k][0].toUpperCase() + CATN[k].slice(1)) + ' <span class="c">' + by[k] + '</span></a>'; }).join('');
+      return RZ_T('<h5>Druh</h5><a href="#editor/id" class="') + (S.idc ? '' : 'on') + RZ_T('">Všechno <span class="c">') + index().length + '</span></a>' + Object.keys(CATN).filter(function (k) { return by[k]; }).map(function (k) { return '<a href="#editor/id/' + k + '" class="' + (S.idc === k ? 'on' : '') + '">' + h(CATN[k][0].toUpperCase() + CATN[k].slice(1)) + ' <span class="c">' + by[k] + '</span></a>'; }).join('');
     }
     var l = function (g) { var ss = {}; g.secs.forEach(function (s) { ss[s.f + '|' + s.n] = 1; }); return '<a href="#editor/obchod/' + g.id + '" class="' + (S.grp === g.id ? 'on' : '') + '">' + h(g.name) + c(edCount(function (e) { return ss[e.f + '|' + e.s]; })) + '</a>'; };
     var gs = groups();
-    return '<h5>Společné sady</h5>' + gs.filter(function (g) { return g.ord < 10; }).map(l).join('') + gs.filter(function (g) { return g.ord >= 40; }).map(l).join('') +
-      '<h5>Frakce</h5>' + gs.filter(function (g) { return g.ord >= 10 && g.ord < 40; }).map(l).join('') +
-      '<h5>Jednotliví obchodníci</h5>' + traders().map(function (t) { var ms = mods(t.f); return '<a href="#editor/obchod/t:' + t.id + '" class="' + (S.grp === 't:' + t.id ? 'on' : '') + '" title="' + h(t.where) + '">' + h(t.name) + c(edCount(function (e) { return e.f === t.f || ms.indexOf(e.f) >= 0; })) + '</a>'; }).join('');
+    return RZ_T('<h5>Společné sady</h5>') + gs.filter(function (g) { return g.ord < 10; }).map(l).join('') + gs.filter(function (g) { return g.ord >= 40; }).map(l).join('') +
+      RZ_T('<h5>Frakce</h5>') + gs.filter(function (g) { return g.ord >= 10 && g.ord < 40; }).map(l).join('') +
+      RZ_T('<h5>Jednotliví obchodníci</h5>') + traders().map(function (t) { var ms = mods(t.f); return '<a href="#editor/obchod/t:' + t.id + '" class="' + (S.grp === 't:' + t.id ? 'on' : '') + '" title="' + h(t.where) + '">' + h(t.name) + c(edCount(function (e) { return e.f === t.f || ms.indexOf(e.f) >= 0; })) + '</a>'; }).join('');
   }
   function mobSel() {
     var o = function (v, n) { return '<option value="' + h(v) + '"' + (S.grp === v ? ' selected' : '') + '>' + h(n) + '</option>'; };
-    return '<label class="oe-f oe-mob" style="display:block;margin:0 0 12px"><span>Co upravuješ</span><select class="oe-in" data-a="grp"><optgroup label="Společné sady a frakce">' + groups().map(function (g) { return o(g.id, g.name); }).join('') + '</optgroup><optgroup label="Obchodníci">' + traders().map(function (t) { return o('t:' + t.id, t.name); }).join('') + '</optgroup></select></label>';
+    return RZ_T('<label class="oe-f oe-mob" style="display:block;margin:0 0 12px"><span>Co upravuješ</span><select class="oe-in" data-a="grp"><optgroup label="Společné sady a frakce">') + groups().map(function (g) { return o(g.id, g.name); }).join('') + RZ_T('</optgroup><optgroup label="Obchodníci">') + traders().map(function (t) { return o('t:' + t.id, t.name); }).join('') + '</optgroup></select></label>';
   }
   function state(f, s, k) { var e = null; S.ed.forEach(function (x) { if (x.f === f && x.s === s && x.k === k) e = x; }); return !e ? '' : e.d ? 'gone' : keyIn(S.bdoc[f], s, k) ? 'chg' : 'new'; }
   function rowHtml(r, tiers) {
     var v = val(r.v), z = state(r.f, r.s, r.k), b = keyIn(S.bdoc[r.f], r.s, r.k), old = z === 'chg' && b ? val(b.v) : null;
     var dt = ' data-f="' + h(r.f) + '" data-s="' + h(r.s) + '" data-k="' + h(r.k) + '"';
-    var tg = (z === 'new' ? '<span class="oe-tag g">nové</span>' : '') + (v.c && v.p >= 1 ? '<span class="oe-tag b">vždy</span>' : '') + (!v.c ? '<span class="oe-tag r">neprodává</span>' : '') + (old ? '<span class="oe-tag">bylo ' + old.c + '×, ' + pct(old.p).replace('.', ',') + ' %</span>' : '') + (/^mod_/.test(bn(r.f)) ? '<span class="oe-tag" title="' + h(bn(r.f)) + '">z doplňku</span>' : '');
-    return '<div class="oe-r ' + z + '"' + dt + '><div class="ic">' + pic(r.k, 32, 56) + '</div><div class="n"><b data-a="info" title="Kde všude je, nahradit, odebrat">' + h(name(r.k)) + '</b>' + tg + '<small>' + h(r.k) + '</small></div>' +
-      '<input class="oe-in c1" type="number" min="0" max="99" step="1" value="' + v.c + '" data-e="c" aria-label="Počet kusů" title="Počet kusů">' +
-      '<span class="pc"><input class="oe-in" type="number" min="0" max="100" step="5" value="' + pct(v.p) + '" data-e="p" aria-label="Šance v procentech" title="Šance u každého kusu, že ho obchodník má">%</span>' +
-      (tiers && tiers.length > 1 ? '<select class="oe-in tr" data-e="t" title="Přesunout">' + tiers.map(function (t) { return '<option value="' + h(t.f + '|' + t.n) + '"' + (t.n === r.s && t.f === r.f ? ' selected' : '') + '>' + h(t.short) + '</option>'; }).join('') + '</select>' : '<span class="tr"></span>') +
+    var tg = (z === 'new' ? RZ_T('<span class="oe-tag g">nové</span>') : '') + (v.c && v.p >= 1 ? RZ_T('<span class="oe-tag b">vždy</span>') : '') + (!v.c ? RZ_T('<span class="oe-tag r">neprodává</span>') : '') + (old ? RZ_T('<span class="oe-tag">bylo ') + old.c + '×, ' + pct(old.p).replace('.', RZ_DEC) + RZ_T(' %</span>') : '') + (/^mod_/.test(bn(r.f)) ? '<span class="oe-tag" title="' + h(bn(r.f)) + RZ_T('">z doplňku</span>') : '');
+    return '<div class="oe-r ' + z + '"' + dt + '><div class="ic">' + pic(r.k, 32, 56) + RZ_T('</div><div class="n"><b data-a="info" title="Kde všude je, nahradit, odebrat">') + h(name(r.k)) + '</b>' + tg + '<small>' + h(r.k) + '</small></div>' +
+      '<input class="oe-in c1" type="number" min="0" max="99" step="1" value="' + v.c + RZ_T('" data-e="c" aria-label="Počet kusů" title="Počet kusů">') +
+      '<span class="pc"><input class="oe-in" type="number" min="0" max="100" step="5" value="' + pct(v.p) + RZ_T('" data-e="p" aria-label="Šance v procentech" title="Šance u každého kusu, že ho obchodník má">%</span>') +
+      (tiers && tiers.length > 1 ? RZ_T('<select class="oe-in tr" data-e="t" title="Přesunout">') + tiers.map(function (t) { return '<option value="' + h(t.f + '|' + t.n) + '"' + (t.n === r.s && t.f === r.f ? ' selected' : '') + '>' + h(t.short) + '</option>'; }).join('') + '</select>' : '<span class="tr"></span>') +
       '<button class="oe-x" data-a="rm" title="Odebrat">×</button></div>';
   }
-  function goneHtml(f, s, k, b) { return '<div class="oe-r gone" data-f="' + h(f) + '" data-s="' + h(s) + '" data-k="' + h(k) + '"><div class="ic">' + pic(k, 32, 56) + '</div><div class="n"><b data-a="info">' + h(name(k)) + '</b><span class="oe-tag r">odebráno</span><small>' + h(k) + '</small></div><span class="c1"></span><span class="pc"></span><button class="oe-b sm" data-a="back" style="grid-column:auto / span 2">Vrátit</button></div>'; }
+  function goneHtml(f, s, k, b) { return '<div class="oe-r gone" data-f="' + h(f) + '" data-s="' + h(s) + '" data-k="' + h(k) + '"><div class="ic">' + pic(k, 32, 56) + '</div><div class="n"><b data-a="info">' + h(name(k)) + RZ_T('</b><span class="oe-tag r">odebráno</span><small>') + h(k) + RZ_T('</small></div><span class="c1"></span><span class="pc"></span><button class="oe-b sm" data-a="back" style="grid-column:auto / span 2">Vrátit</button></div>'); }
   function match(k) { if (!S.q) return true; var w = fold(S.q).split(/\s+/), hay = fold(name(k)) + ' ' + k; return w.every(function (x) { return hay.indexOf(x) >= 0; }); }
   function secRows(sc, tiers) {                   // řádky jedné sekce rozdělené podle kategorií
     var ord = [], by = {}, n = 0;
@@ -625,11 +626,11 @@
     var labs = {}; tiers.forEach(function (t) { t.s.labs.forEach(function (l) { labs[l.n] = 1; }); });
     if (!S.addT || !tiers.some(function (t) { return t.f + '|' + t.n === S.addT; })) S.addT = tiers[0].f + '|' + tiers[0].n;
     var a = S.add || (S.add = { c: 1, p: 50 });
-    return '<div class="oe-add" id="oe-add"><label><span>Přidat předmět</span>' + pickHtml(a.id, 'Název nebo ID, třeba „AKM“ nebo „wpn_svd“', '') + '</label>' +
-      '<label><span>' + (isTr ? 'Úroveň' : 'Tier') + '</span><select class="oe-in" id="oe-at">' + tiers.map(function (t) { var v = t.f + '|' + t.n; return '<option value="' + h(v) + '"' + (v === S.addT ? ' selected' : '') + '>' + h(t.short) + '</option>'; }).join('') + '</select></label>' +
-      '<label><span>Kategorie</span><select class="oe-in" id="oe-al" data-l="' + h(Object.keys(labs).join(',')) + '"></select></label>' +
-      '<label><span>Kusů</span><input class="oe-in" id="oe-ac" type="number" min="1" max="99" value="' + a.c + '"></label><label><span>Šance %</span><input class="oe-in" id="oe-ap" type="number" min="1" max="100" step="5" value="' + a.p + '"></label>' +
-      '<button class="oe-b pri" data-a="add">Přidat</button><div class="oe-w" id="oe-aw"></div></div>';
+    return RZ_T('<div class="oe-add" id="oe-add"><label><span>Přidat předmět</span>') + pickHtml(a.id, RZ_T('Název nebo ID, třeba „AKM“ nebo „wpn_svd“'), '') + '</label>' +
+      '<label><span>' + (isTr ? RZ_T('Úroveň') : 'Tier') + '</span><select class="oe-in" id="oe-at">' + tiers.map(function (t) { var v = t.f + '|' + t.n; return '<option value="' + h(v) + '"' + (v === S.addT ? ' selected' : '') + '>' + h(t.short) + '</option>'; }).join('') + '</select></label>' +
+      RZ_T('<label><span>Kategorie</span><select class="oe-in" id="oe-al" data-l="') + h(Object.keys(labs).join(',')) + '"></select></label>' +
+      RZ_T('<label><span>Kusů</span><input class="oe-in" id="oe-ac" type="number" min="1" max="99" value="') + a.c + RZ_T('"></label><label><span>Šance %</span><input class="oe-in" id="oe-ap" type="number" min="1" max="100" step="5" value="') + a.p + '"></label>' +
+      RZ_T('<button class="oe-b pri" data-a="add">Přidat</button><div class="oe-w" id="oe-aw"></div></div>');
   }
   function guess(id, have, f) {
     var w = where(id).filter(function (r) { return r.lab && have.indexOf(r.lab) >= 0; })[0]; if (w) return w.lab;
@@ -647,7 +648,7 @@
     }
     var secLabs = []; var d = S.docs[t[0]]; if (d) d.secs.forEach(function (s) { if (s.n === t[1]) secLabs = s.labs.map(function (l) { return l.n; }); });
     var useL = isPreset(t[0]) || secLabs.length, g = id ? guess(id, have, t[0]) : have[0] || '', cur = !set && al.value && a.keepL ? al.value : g;
-    al.disabled = !useL; al.innerHTML = !useL ? '<option value="">bez kategorií</option>' : have.concat(have.indexOf(g) < 0 && g ? [g] : []).map(function (l) { return '<option value="' + h(l) + '"' + (l === cur ? ' selected' : '') + '>' + h(labName(l)) + (secLabs.indexOf(l) < 0 ? ' (nová)' : '') + '</option>'; }).join('');
+    al.disabled = !useL; al.innerHTML = !useL ? RZ_T('<option value="">bez kategorií</option>') : have.concat(have.indexOf(g) < 0 && g ? [g] : []).map(function (l) { return '<option value="' + h(l) + '"' + (l === cur ? ' selected' : '') + '>' + h(labName(l)) + (secLabs.indexOf(l) < 0 ? RZ_T(' (nová)') : '') + '</option>'; }).join('');
     q1('#oe-aw', el).innerHTML = id ? warns(t[0], t[1], id).map(function (x) { return '<div>' + x + '</div>'; }).join('') : '';
   }
   function tradeView() {
@@ -662,10 +663,10 @@
     var b = g.secs.map(function (s, i) {
       var r = secRows(s, tiers), par = s.s.par.filter(function (p) { return p !== 'common_stock'; });
       if (S.q && !r.n) return '';
-      return '<section class="oe-t" id="oe-s-' + h(s.n) + '"><h3>' + h(g.secs.length > 1 ? 'Tier ' + s.t : g.name) + '<small>' + pl(r.n, 'položka', 'položky', 'položek') + (par.length ? ' · navíc k tomu ' + h(par.map(function (p) { return secTitle(s.f, p); }).join(', ')) : '') + '</small></h3>' + (r.html || '<p class="oe-sub">Zatím prázdné.</p>') + '</section>';
+      return '<section class="oe-t" id="oe-s-' + h(s.n) + '"><h3>' + h(g.secs.length > 1 ? 'Tier ' + s.t : g.name) + '<small>' + pl(r.n, RZ_T('položka'), RZ_T('položky'), RZ_T('položek')) + (par.length ? RZ_T(' · navíc k tomu ') + h(par.map(function (p) { return secTitle(s.f, p); }).join(', ')) : '') + '</small></h3>' + (r.html || RZ_T('<p class="oe-sub">Zatím prázdné.</p>')) + '</section>';
     }).join('');
-    return '<h2 class="oe-h" style="font-size:24px">' + h(g.name) + '</h2><p class="oe-sub">Sada je společná. Změna platí u všech, kdo z ní berou' + (ul.length ? ': ' + ul.map(function (t) { return '<a href="#editor/obchod/t:' + h(t.id) + '">' + h(t.name) + '</a>'; }).join(', ') : ' (teď nikdo)') + '.</p>' +
-      addBar(tiers) + filterBox('Filtrovat v téhle sadě…') + (b || '<p class="empty">Nic nenalezeno.</p>');
+    return '<h2 class="oe-h" style="font-size:24px">' + h(g.name) + RZ_T('</h2><p class="oe-sub">Sada je společná. Změna platí u všech, kdo z ní berou') + (ul.length ? ': ' + ul.map(function (t) { return '<a href="#editor/obchod/t:' + h(t.id) + '">' + h(t.name) + '</a>'; }).join(', ') : RZ_T(' (teď nikdo)')) + '.</p>' +
+      addBar(tiers) + filterBox(RZ_T('Filtrovat v téhle sadě…')) + (b || RZ_T('<p class="empty">Nic nenalezeno.</p>'));
   }
   function traderView(t) {
     var lv = levels(t), ms = mods(t.f), tiers = lv.map(function (l) { return { f: t.f, n: l.n, s: l.s, short: l.label }; });
@@ -676,15 +677,15 @@
       l.s.keys.forEach(function (k) { own[k.k] = 1; });
       var ih = inh.map(function (p) {
         var q = stock(t.f, p), ks = Object.keys(q).filter(function (k) { return !own[k] && match(k) && q[k].v !== null && val(q[k].v).c && (!barred(t.f, k) || (nz++, false)); }); nb += ks.length; if (!ks.length || !S.q && !S.open[l.f + l.n]) return '';
-        return '<div class="oe-l">' + h(secTitle(secOf(t.f, p).f, p)) + '</div>' + ks.map(function (k) { var v = val(q[k].v); return '<div class="oe-r" data-f="' + h(t.f) + '" data-s="' + h(l.n) + '" data-k="' + h(k) + '"><div class="ic">' + pic(k, 32, 56) + '</div><div class="n"><b data-a="info">' + h(name(k)) + '</b><small>' + h(k) + '</small></div><span class="pc">' + v.c + '× ' + pct(v.p) + ' %</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="oe-b sm" data-a="own" data-v="' + h(q[k].v) + '" title="Nastavit jen u tohohle obchodníka jiný počet nebo šanci">Jen tady jinak</button><button class="oe-b sm del" data-a="ban" title="Ostatní obchodníci ho budou prodávat dál">Tady neprodávat</button></span></div>'; }).join('');
+        return '<div class="oe-l">' + h(secTitle(secOf(t.f, p).f, p)) + '</div>' + ks.map(function (k) { var v = val(q[k].v); return '<div class="oe-r" data-f="' + h(t.f) + '" data-s="' + h(l.n) + '" data-k="' + h(k) + '"><div class="ic">' + pic(k, 32, 56) + '</div><div class="n"><b data-a="info">' + h(name(k)) + '</b><small>' + h(k) + '</small></div><span class="pc">' + v.c + '× ' + pct(v.p) + RZ_T(' %</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="oe-b sm" data-a="own" data-v="') + h(q[k].v) + RZ_T('" title="Nastavit jen u tohohle obchodníka jiný počet nebo šanci">Jen tady jinak</button><button class="oe-b sm del" data-a="ban" title="Ostatní obchodníci ho budou prodávat dál">Tady neprodávat</button></span></div>'); }).join('');
       }).join('');
       if (S.q && !r.n && !nb) return '';
-      return '<section class="oe-t" id="oe-s-' + h(l.n) + '"><h3>' + h(l.label) + '<small>' + (r.n ? pl(r.n, 'vlastní položka', 'vlastní položky', 'vlastních položek') : 'bez vlastních položek') + '</small></h3>' + r.html + extra +
-        (inh.length ? '<div class="oe-chips">' + inh.map(function (p) { var x = secOf(t.f, p); return x ? '<a href="' + h(secHash(x.f, p)) + '" title="Upravit celou sadu">' + h(secTitle(x.f, p)) + '</a>' : '<span>' + h(p) + ' (chybí)</span>'; }).join('') + '</div>' : '') +
-        (nb ? '<details class="oe-inh" data-d="' + h(l.f + l.n) + '"' + (S.q || S.open[l.f + l.n] ? ' open' : '') + '><summary>Ze společných sad bere navíc <b>' + pl(nb, 'věc', 'věci', 'věcí') + '</b></summary>' + ih + '</details>' : '') + (nz && !S.q ? '<p class="oe-sub" style="margin:4px 0 0">' + (nb ? 'Dalších ' + nz : 'Ze sad nic, všech ' + nz + ' věcí') + ' má v souboru zakázáno prodávat.</p>' : '') + '</section>';
+      return '<section class="oe-t" id="oe-s-' + h(l.n) + '"><h3>' + h(l.label) + '<small>' + (r.n ? pl(r.n, RZ_T('vlastní položka'), RZ_T('vlastní položky'), RZ_T('vlastních položek')) : RZ_T('bez vlastních položek')) + '</small></h3>' + r.html + extra +
+        (inh.length ? '<div class="oe-chips">' + inh.map(function (p) { var x = secOf(t.f, p); return x ? '<a href="' + h(secHash(x.f, p)) + '" title="Upravit celou sadu">' + h(secTitle(x.f, p)) + '</a>' : '<span>' + h(p) + RZ_T(' (chybí)</span>'); }).join('') + '</div>' : '') +
+        (nb ? '<details class="oe-inh" data-d="' + h(l.f + l.n) + '"' + (S.q || S.open[l.f + l.n] ? ' open' : '') + RZ_T('><summary>Ze společných sad bere navíc <b>') + pl(nb, RZ_T('věc'), RZ_T('věci'), RZ_T('věcí')) + '</b></summary>' + ih + '</details>' : '') + (nz && !S.q ? '<p class="oe-sub" style="margin:4px 0 0">' + (nb ? RZ_T('Dalších ') + nz : RZ_T('Ze sad nic, všech ') + nz + RZ_T(' věcí')) + RZ_T(' má v souboru zakázáno prodávat.</p>') : '') + '</section>';
     }).join('');
-    return '<h2 class="oe-h" style="font-size:24px">' + h(t.name) + '</h2><p class="oe-sub">' + h([t.where, t.fac].filter(Boolean).join(' · ')) + ' · <code>' + h(bn(t.f)) + '</code>. Věci přidané tady prodává jen on, zbytek má ze společných sad.</p>' +
-      addBar(tiers, true) + filterBox('Filtrovat, i ve společných sadách…') + (b || '<p class="empty">Nic nenalezeno.</p>');
+    return '<h2 class="oe-h" style="font-size:24px">' + h(t.name) + '</h2><p class="oe-sub">' + h([t.where, t.fac].filter(Boolean).join(' · ')) + ' · <code>' + h(bn(t.f)) + RZ_T('</code>. Věci přidané tady prodává jen on, zbytek má ze společných sad.</p>') +
+      addBar(tiers, true) + filterBox(RZ_T('Filtrovat, i ve společných sadách…')) + (b || RZ_T('<p class="empty">Nic nenalezeno.</p>'));
   }
   S.open = {};
 
@@ -697,26 +698,26 @@
     l.forEach(function (r) { var k = all ? tn[r.s] : labName(r.lab); if (!by[k]) { by[k] = []; ord.push(k); } by[k].push(r); });
     var gone = S.ed.filter(function (e) { return e.d && e.k[0] !== '!' && e.f.indexOf(CD) === 0 && e.s === tab && !recipes().some(function (r) { return r.s === e.s && r.k === e.k; }); });
     var rem = removedVan().filter(function (x) { return x.s === tab; });
-    return '<label class="oe-f oe-mob" style="display:block;margin:0 0 12px"><span>Záložka dílny</span><select class="oe-in" data-a="ctab">' + ctabs().map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === tab ? ' selected' : '') + '>' + h(t[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<div class="toolbar"><label class="tb-filter"><span aria-hidden="true">⌕</span><input id="oe-cq" type="search" placeholder="Hledat ve všech receptech – výsledek, surovina, ID…" value="' + h(S.cq) + '"></label><span class="tb-count">' + pl(l.length, 'recept', 'recepty', 'receptů') + '</span><button class="oe-b pri" data-a="rnew">+ Nový recept</button></div>' +
-      (gone.length ? '<div class="oe-chips">' + gone.map(function (e) { return '<a href="#" data-a="rback" data-f="' + h(e.f) + '" data-s="' + h(e.s) + '" data-k="' + h(e.k) + '">odebráno: ' + h(name(e.k.slice(2))) + ' – vrátit</a>'; }).join('') + '</div>' : '') +
-      (ord.map(function (k) { return (ord.length > 1 || all ? '<div class="oe-l" style="margin:16px 0 8px">' + h(k) + '</div>' : '') + '<div class="rgrid">' + by[k].map(recCard).join('') + '</div>'; }).join('') || '<p class="empty">Nic nenalezeno.</p>') +
-      (!all && rem.length ? '<details class="oe-inh" style="margin-top:22px" data-d="rem"' + (S.open.rem ? ' open' : '') + '><summary>Core schovává <b>' + pl(rem.length, 'recept', 'recepty', 'receptů') + '</b> z původní hry</summary><div class="rgrid" style="margin-top:8px">' + (S.open.rem ? rem.map(function (x) { return '<article class="rcard"><div class="hd">' + pic(x.r.id, 38, 80) + '<span><b>' + h(name(x.r.id)) + '</b><small>' + h(x.r.id) + '</small></span></div><button class="oe-b sm" data-a="runhide" data-f="' + h(x.f) + '" data-s="' + h(x.s) + '" data-k="' + h(x.k) + '">Vrátit do dílny</button></article>'; }).join('') : '') + '</div></details>' : '');
+    return RZ_T('<label class="oe-f oe-mob" style="display:block;margin:0 0 12px"><span>Záložka dílny</span><select class="oe-in" data-a="ctab">') + ctabs().map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === tab ? ' selected' : '') + '>' + h(t[1]) + '</option>'; }).join('') + '</select></label>' +
+      RZ_T('<div class="toolbar"><label class="tb-filter"><span aria-hidden="true">⌕</span><input id="oe-cq" type="search" placeholder="Hledat ve všech receptech – výsledek, surovina, ID…" value="') + h(S.cq) + '"></label><span class="tb-count">' + pl(l.length, RZ_T('recept'), RZ_T('recepty'), RZ_T('receptů')) + RZ_T('</span><button class="oe-b pri" data-a="rnew">+ Nový recept</button></div>') +
+      (gone.length ? '<div class="oe-chips">' + gone.map(function (e) { return '<a href="#" data-a="rback" data-f="' + h(e.f) + '" data-s="' + h(e.s) + '" data-k="' + h(e.k) + RZ_T('">odebráno: ') + h(name(e.k.slice(2))) + RZ_T(' – vrátit</a>'); }).join('') + '</div>' : '') +
+      (ord.map(function (k) { return (ord.length > 1 || all ? '<div class="oe-l" style="margin:16px 0 8px">' + h(k) + '</div>' : '') + '<div class="rgrid">' + by[k].map(recCard).join('') + '</div>'; }).join('') || RZ_T('<p class="empty">Nic nenalezeno.</p>')) +
+      (!all && rem.length ? '<details class="oe-inh" style="margin-top:22px" data-d="rem"' + (S.open.rem ? ' open' : '') + RZ_T('><summary>Core schovává <b>') + pl(rem.length, RZ_T('recept'), RZ_T('recepty'), RZ_T('receptů')) + RZ_T('</b> z původní hry</summary><div class="rgrid" style="margin-top:8px">') + (S.open.rem ? rem.map(function (x) { return '<article class="rcard"><div class="hd">' + pic(x.r.id, 38, 80) + '<span><b>' + h(name(x.r.id)) + '</b><small>' + h(x.r.id) + '</small></span></div><button class="oe-b sm" data-a="runhide" data-f="' + h(x.f) + '" data-s="' + h(x.s) + '" data-k="' + h(x.k) + RZ_T('">Vrátit do dílny</button></article>'); }).join('') : '') + '</div></details>' : '');
   }
   function recCard(r) {
     var z = r.f ? state(r.f, r.s, r.k) : ''; if (z === 'new' && X.van.some(function (v) { return v[0] === r.s && v[1] === r.k; })) z = 'chg';
-    return '<article class="rcard ' + z + '" data-s="' + h(r.s) + '" data-k="' + h(r.k) + '"><div class="hd">' + pic(r.id, 42, 90) + '<span><b data-a="rinfo">' + h(name(r.id)) + '</b>' + (z === 'new' ? '<span class="oe-tag g">nové</span>' : z === 'chg' ? '<span class="oe-tag">změněno</span>' : '') + (!r.f ? '<span class="oe-tag b">z původní hry</span>' : '') + '<small>' + h(r.id) + '</small></span></div><ul>' +
-      r.parts.map(function (p) { return '<li>' + pic(p[0], 24, 48) + '<span>' + h(name(p[0])) + '</span><span class="x" title="' + h(packs(p[0], p[1])) + '">×' + p[1] + (X.pack[p[0]] ? ' bal.' : '') + '</span></li>'; }).join('') + '</ul><span class="book' + (/_0$/.test(r.book) ? ' free' : '') + '">' + h(toolName(r.tool)) + ' · ' + h(bookName(r.book)) + '</span><div class="bt"><button class="oe-b sm" data-a="redit">Upravit</button><button class="oe-b sm" data-a="rcopy">Kopie</button><button class="oe-b sm del" data-a="rdel">Odebrat</button></div></article>';
+    return '<article class="rcard ' + z + '" data-s="' + h(r.s) + '" data-k="' + h(r.k) + '"><div class="hd">' + pic(r.id, 42, 90) + '<span><b data-a="rinfo">' + h(name(r.id)) + '</b>' + (z === 'new' ? RZ_T('<span class="oe-tag g">nové</span>') : z === 'chg' ? RZ_T('<span class="oe-tag">změněno</span>') : '') + (!r.f ? RZ_T('<span class="oe-tag b">z původní hry</span>') : '') + '<small>' + h(r.id) + '</small></span></div><ul>' +
+      r.parts.map(function (p) { return '<li>' + pic(p[0], 24, 48) + '<span>' + h(name(p[0])) + '</span><span class="x" title="' + h(packs(p[0], p[1])) + '">×' + p[1] + (X.pack[p[0]] ? RZ_T(' bal.') : '') + '</span></li>'; }).join('') + '</ul><span class="book' + (/_0$/.test(r.book) ? ' free' : '') + '">' + h(toolName(r.tool)) + ' · ' + h(bookName(r.book)) + RZ_T('</span><div class="bt"><button class="oe-b sm" data-a="redit">Upravit</button><button class="oe-b sm" data-a="rcopy">Kopie</button><button class="oe-b sm del" data-a="rdel">Odebrat</button></div></article>');
   }
   function recDlg(r, copy) {
     var ed = r && !copy, w = r ? { s: r.s, id: copy ? '' : r.id, tool: r.tool, book: r.book, parts: r.parts.map(function (p) { return p.slice(); }), lab: r.lab } : { s: S.ctab, id: '', tool: 1, book: 'recipe_basic_0', parts: [['', 1]], lab: '' };
-    var p = openDlg('<h3>' + (ed ? 'Upravit recept' : 'Nový recept') + '</h3><label class="oe-f"><span>Co se vyrobí</span>' + pickHtml(w.id, 'Název nebo ID předmětu', 'oe-res') + '</label><div class="oe-g2" style="margin-top:12px"><label class="oe-f"><span>Záložka dílny</span><select class="oe-in" id="oe-rs">' + ctabs().filter(function (t) { return craftHome(t[0]); }).map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === w.s ? ' selected' : '') + '>' + h(t[1]) + '</option>'; }).join('') + '</select></label><label class="oe-f"><span>Skupina v souboru</span><select class="oe-in" id="oe-rl"></select></label><label class="oe-f"><span>Potřebné nářadí</span><select class="oe-in" id="oe-rt">' + Object.keys(DB.tools).map(function (k) { return '<option value="' + k + '"' + (+k === w.tool ? ' selected' : '') + '>' + h(DB.tools[k]) + '</option>'; }).join('') + '</select></label><label class="oe-f"><span>Návod, který hráč musí mít</span><select class="oe-in" id="oe-rb"></select></label></div><h4>Suroviny (nejvýš 6)</h4><div id="oe-rp"></div><button class="oe-b sm" data-a="padd">+ Surovina</button><div class="oe-w" id="oe-rw" style="margin-top:12px"></div><div class="ft"><button class="oe-b pri" data-a="rsave">' + (ed ? 'Uložit recept' : 'Přidat recept') + '</button><button class="oe-b" data-a="close">Zrušit</button></div>');
+    var p = openDlg('<h3>' + (ed ? RZ_T('Upravit recept') : RZ_T('Nový recept')) + RZ_T('</h3><label class="oe-f"><span>Co se vyrobí</span>') + pickHtml(w.id, RZ_T('Název nebo ID předmětu'), 'oe-res') + RZ_T('</label><div class="oe-g2" style="margin-top:12px"><label class="oe-f"><span>Záložka dílny</span><select class="oe-in" id="oe-rs">') + ctabs().filter(function (t) { return craftHome(t[0]); }).map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === w.s ? ' selected' : '') + '>' + h(t[1]) + '</option>'; }).join('') + RZ_T('</select></label><label class="oe-f"><span>Skupina v souboru</span><select class="oe-in" id="oe-rl"></select></label><label class="oe-f"><span>Potřebné nářadí</span><select class="oe-in" id="oe-rt">') + Object.keys(DB.tools).map(function (k) { return '<option value="' + k + '"' + (+k === w.tool ? ' selected' : '') + '>' + h(DB.tools[k]) + '</option>'; }).join('') + RZ_T('</select></label><label class="oe-f"><span>Návod, který hráč musí mít</span><select class="oe-in" id="oe-rb"></select></label></div><h4>Suroviny (nejvýš 6)</h4><div id="oe-rp"></div><button class="oe-b sm" data-a="padd">+ Surovina</button><div class="oe-w" id="oe-rw" style="margin-top:12px"></div><div class="ft"><button class="oe-b pri" data-a="rsave">') + (ed ? RZ_T('Uložit recept') : RZ_T('Přidat recept')) + RZ_T('</button><button class="oe-b" data-a="close">Zrušit</button></div>'));
     var bk = Object.keys(X.books), seen0 = {}; recipes().forEach(function (x) { if (x.book && bk.indexOf(x.book) < 0) bk.push(x.book); });
     var kind = function (b) { return b.replace(/_\d+$/, ''); };
-    q1('#oe-rb', p).innerHTML = '<option value="recipe_basic_0">Žádný – umí to od začátku</option>' + bk.filter(function (b) { return !/_0$/.test(b); }).map(function (b) { return '<option value="' + h(b) + '"' + (b === w.book ? ' selected' : '') + '>' + h(name(b)) + '</option>'; }).join('');
-    var parts = function () { q1('#oe-rp', p).innerHTML = w.parts.map(function (x, i) { return '<div class="oe-pr" data-i="' + i + '"><div class="ic">' + (x[0] ? pic(x[0], 30, 44) : '') + '</div>' + pickHtml(x[0], 'Surovina – název nebo ID', 'oe-part') + '<div class="cn"><input class="oe-in" type="number" min="1" max="999" value="' + x[1] + '" aria-label="Počet"><small>' + h(x[0] ? packs(x[0], x[1]) : '') + '</small></div><button class="oe-x" data-a="pdel" title="Odebrat surovinu">×</button></div>'; }).join(''); q1('[data-a=padd]', p).disabled = w.parts.length >= 6; };
-    var labs = function () { var t = q1('#oe-rs', p).value, f = craftHome(t), l = [], c = {}; S.docs[f].secs.forEach(function (s) { if (s.n === t) s.keys.forEach(function (k) { if (k.lab && !c[k.lab]) { c[k.lab] = 1; l.push(k.lab); } }); }); q1('#oe-rl', p).innerHTML = l.length ? l.map(function (x) { return '<option value="' + h(x) + '"' + (x === w.lab ? ' selected' : '') + '>' + h(labName(x)) + '</option>'; }).join('') : '<option value="">bez skupin</option>'; q1('#oe-rl', p).disabled = !l.length || (ed && t === w.s); };
-    var warn = function () { var id = q1('.oe-res input', p).dataset.id, t = q1('#oe-rs', p).value, o = []; if (id && !known(id)) o.push('ID <b>' + h(id) + '</b> neznám – recept na věc, kterou modpack nemá, by hru mohl shodit.'); w.parts.forEach(function (x) { if (x[0] && !known(x[0])) o.push('Surovinu <b>' + h(x[0]) + '</b> neznám.'); }); var d = id && recipes().filter(function (x) { return x.id === id && !(ed && x.s === r.s && x.k === r.k); }); if (d && d.length) o.push('Na tohle už ' + (d.length === 1 ? 'je recept' : 'jsou ' + d.length + ' recepty') + ' (' + h(d.map(function (x) { return (ctabs().filter(function (y) { return y[0] === x.s; })[0] || [0, x.s])[1]; }).join(', ')) + ') – bude jich víc.'); q1('#oe-rw', p).innerHTML = o.map(function (x) { return '<div>' + x + '</div>'; }).join(''); };
+    q1('#oe-rb', p).innerHTML = RZ_T('<option value="recipe_basic_0">Žádný – umí to od začátku</option>') + bk.filter(function (b) { return !/_0$/.test(b); }).map(function (b) { return '<option value="' + h(b) + '"' + (b === w.book ? ' selected' : '') + '>' + h(name(b)) + '</option>'; }).join('');
+    var parts = function () { q1('#oe-rp', p).innerHTML = w.parts.map(function (x, i) { return '<div class="oe-pr" data-i="' + i + '"><div class="ic">' + (x[0] ? pic(x[0], 30, 44) : '') + '</div>' + pickHtml(x[0], RZ_T('Surovina – název nebo ID'), 'oe-part') + '<div class="cn"><input class="oe-in" type="number" min="1" max="999" value="' + x[1] + RZ_T('" aria-label="Počet"><small>') + h(x[0] ? packs(x[0], x[1]) : '') + '</small></div><button class="oe-x" data-a="pdel" title="Odebrat surovinu">×</button></div>'; }).join(''); q1('[data-a=padd]', p).disabled = w.parts.length >= 6; };
+    var labs = function () { var t = q1('#oe-rs', p).value, f = craftHome(t), l = [], c = {}; S.docs[f].secs.forEach(function (s) { if (s.n === t) s.keys.forEach(function (k) { if (k.lab && !c[k.lab]) { c[k.lab] = 1; l.push(k.lab); } }); }); q1('#oe-rl', p).innerHTML = l.length ? l.map(function (x) { return '<option value="' + h(x) + '"' + (x === w.lab ? ' selected' : '') + '>' + h(labName(x)) + '</option>'; }).join('') : RZ_T('<option value="">bez skupin</option>'); q1('#oe-rl', p).disabled = !l.length || (ed && t === w.s); };
+    var warn = function () { var id = q1('.oe-res input', p).dataset.id, t = q1('#oe-rs', p).value, o = []; if (id && !known(id)) o.push('ID <b>' + h(id) + RZ_T('</b> neznám – recept na věc, kterou modpack nemá, by hru mohl shodit.')); w.parts.forEach(function (x) { if (x[0] && !known(x[0])) o.push(RZ_T('Surovinu <b>') + h(x[0]) + RZ_T('</b> neznám.')); }); var d = id && recipes().filter(function (x) { return x.id === id && !(ed && x.s === r.s && x.k === r.k); }); if (d && d.length) o.push(RZ_T('Na tohle už ') + (d.length === 1 ? RZ_T('je recept') : RZ_T('jsou ') + d.length + RZ_T(' recepty')) + ' (' + h(d.map(function (x) { return (ctabs().filter(function (y) { return y[0] === x.s; })[0] || [0, x.s])[1]; }).join(', ')) + RZ_T(') – bude jich víc.')); q1('#oe-rw', p).innerHTML = o.map(function (x) { return '<div>' + x + '</div>'; }).join(''); };
     parts(); labs(); warn();
     var err = function (t) { q1('#oe-rw', p).innerHTML = '<div style="color:#ef8b78">' + h(t) + '</div>'; };
     p.addEventListener('pick', function (e) { var d = e.target.closest('.oe-pr'); if (d) { var i = +d.dataset.i; w.parts[i][0] = e.target.dataset.id; q1('.ic', d).innerHTML = w.parts[i][0] ? pic(w.parts[i][0], 30, 44) : ''; q1('.cn small', d).textContent = w.parts[i][0] ? packs(w.parts[i][0], w.parts[i][1]) : ''; } else if (e.target.dataset.id) w.id = e.target.dataset.id; warn(); });
@@ -728,11 +729,11 @@
       if (a.a === 'pdel') { w.parts.splice(+e.target.closest('.oe-pr').dataset.i, 1); parts(); warn(); }
       if (a.a === 'rsave') {
         var id = q1('.oe-res input', p).dataset.id, pr = w.parts.filter(function (x) { return x[0]; }), dup = {};
-        if (!id) return err('Vyber z nabídky, co se má vyrobit.');
-        if (qa('.oe-pr .oe-pk input', p).some(function (x) { return x.value.trim() && !x.dataset.id; })) return err('Jedna ze surovin není vybraná z nabídky.');
-        if (!pr.length) return err('Recept potřebuje aspoň jednu surovinu.');
-        if (pr.some(function (x) { return !(x[1] >= 1); })) return err('Počet u suroviny musí být aspoň 1.');
-        if (pr.some(function (x) { if (dup[x[0]]) return true; dup[x[0]] = 1; return false; })) return err('Stejná surovina je tam dvakrát – sečti ji do jednoho řádku.');
+        if (!id) return err(RZ_T('Vyber z nabídky, co se má vyrobit.'));
+        if (qa('.oe-pr .oe-pk input', p).some(function (x) { return x.value.trim() && !x.dataset.id; })) return err(RZ_T('Jedna ze surovin není vybraná z nabídky.'));
+        if (!pr.length) return err(RZ_T('Recept potřebuje aspoň jednu surovinu.'));
+        if (pr.some(function (x) { return !(x[1] >= 1); })) return err(RZ_T('Počet u suroviny musí být aspoň 1.'));
+        if (pr.some(function (x) { if (dup[x[0]]) return true; dup[x[0]] = 1; return false; })) return err(RZ_T('Stejná surovina je tam dvakrát – sečti ji do jednoho řádku.'));
         var t = q1('#oe-rs', p).value, book = q1('#oe-rb', p).value, n = { tool: +q1('#oe-rt', p).value, book: book, parts: pr };
         if (ed && book === 'recipe_basic_0' && /_0$/.test(r.book)) n.book = r.book;
         var key = ed && r.id === id && r.s === t ? r.k : freeKey(t, id, ed && r.s === t ? r.k : null), f = craftHome(t);
@@ -743,7 +744,7 @@
           put(f, t, key, recVal(n), q1('#oe-rl', p).value);
         });
         S.ctab = t; closeDlg(); if (!S.cq) location.hash = '#editor/vyroba/' + t; render(true); flash('.rcard[data-k="' + key + '"]');
-        toast(ed ? 'Recept je upravený.' : 'Recept je přidaný.');
+        toast(ed ? RZ_T('Recept je upravený.') : RZ_T('Recept je přidaný.'));
       }
     });
     if (!ed) q1('.oe-res input', p).focus();
@@ -751,11 +752,11 @@
 
   function idView() {
     var l = find(S.idq, S.idc || null, S.idn);
-    return '<p class="oe-sub">Všechny předměty, které editor zná: ze hry, z Core i z Boomsticks (i varianty s namontovaným zaměřovačem). Klikni na ID a zkopíruje se.</p><div class="toolbar"><label class="tb-filter"><span aria-hidden="true">⌕</span><input id="oe-iq" type="search" placeholder="Název nebo ID…" value="' + h(S.idq) + '"></label><select class="oe-mob" data-a="idc" aria-label="Druh"><option value="">Všechno</option>' + Object.keys(CATN).map(function (k) { return '<option value="' + k + '"' + (S.idc === k ? ' selected' : '') + '>' + h(CATN[k]) + '</option>'; }).join('') + '</select><span class="tb-count">' + pl(l.total, 'předmět', 'předměty', 'předmětů') + '</span><button class="oe-b" data-a="idadd">+ Přidat předměty z modu</button></div>' +
+    return RZ_T('<p class="oe-sub">Všechny předměty, které editor zná: ze hry, z Core i z Boomsticks (i varianty s namontovaným zaměřovačem). Klikni na ID a zkopíruje se.</p><div class="toolbar"><label class="tb-filter"><span aria-hidden="true">⌕</span><input id="oe-iq" type="search" placeholder="Název nebo ID…" value="') + h(S.idq) + RZ_T('"></label><select class="oe-mob" data-a="idc" aria-label="Druh"><option value="">Všechno</option>') + Object.keys(CATN).map(function (k) { return '<option value="' + k + '"' + (S.idc === k ? ' selected' : '') + '>' + h(CATN[k]) + '</option>'; }).join('') + '</select><span class="tb-count">' + pl(l.total, RZ_T('předmět'), RZ_T('předměty'), RZ_T('předmětů')) + RZ_T('</span><button class="oe-b" data-a="idadd">+ Přidat předměty z modu</button></div>') +
       l.map(function (e) {
         var n = where(e.id).filter(function (r) { return val(r.v).c; }).length, rc = recUse(e.id), pr = price(e.id);
-        return '<div class="oe-idr" data-k="' + h(e.id) + '"><div class="ic">' + pic(e.id, 34, 56) + '</div><div style="min-width:0"><b>' + h(e.n) + '</b>' + (OWN[e.id] ? '<span class="oe-tag g">vlastní</span>' : '') + '<code data-a="copy" title="Zkopírovat ID">' + h(e.id) + '</code></div><span class="s">' + h(CATN[e.c] || '') + '</span><span class="s">' + (pr ? Math.round(pr).toLocaleString('cs-CZ') + ' RU' : '') + '</span><button class="oe-b sm" data-a="info">' + (n ? n + '× v obchodě' : rc ? rc + '× ve výrobě' : 'Nikde') + '</button></div>';
-      }).join('') + (l.total > l.length ? '<p style="text-align:center;margin:16px 0"><button class="oe-b" data-a="more">Zobrazit další</button></p>' : '') + (l.length ? '' : '<p class="empty">Nic nenalezeno. Věc z nového modu si můžeš přidat tlačítkem nahoře.</p>');
+        return '<div class="oe-idr" data-k="' + h(e.id) + '"><div class="ic">' + pic(e.id, 34, 56) + '</div><div style="min-width:0"><b>' + h(e.n) + '</b>' + (OWN[e.id] ? RZ_T('<span class="oe-tag g">vlastní</span>') : '') + RZ_T('<code data-a="copy" title="Zkopírovat ID">') + h(e.id) + '</code></div><span class="s">' + h(CATN[e.c] || '') + '</span><span class="s">' + (pr ? Math.round(pr).toLocaleString(RZ_LOC) + ' RU' : '') + '</span><button class="oe-b sm" data-a="info">' + (n ? n + RZ_T('× v obchodě') : rc ? rc + RZ_T('× ve výrobě') : RZ_T('Nikde')) + '</button></div>';
+      }).join('') + (l.total > l.length ? RZ_T('<p style="text-align:center;margin:16px 0"><button class="oe-b" data-a="more">Zobrazit další</button></p>') : '') + (l.length ? '' : RZ_T('<p class="empty">Nic nenalezeno. Věc z nového modu si můžeš přidat tlačítkem nahoře.</p>'));
   }
   function recUse(id) { if (!C.ru) { C.ru = {}; recipes().forEach(function (r) { var s = {}; s[r.id] = 1; r.parts.forEach(function (p) { s[p[0]] = 1; }); Object.keys(s).forEach(function (k) { C.ru[k] = (C.ru[k] || 0) + 1; }); }); } return C.ru[id] || 0; }
 
@@ -763,16 +764,16 @@
   function infoDlg(id) {
     var w = where(id), rc = recipes().filter(function (r) { return r.id === id; }), ru = recipes().filter(function (r) { return r.parts.some(function (p) { return p[0] === id; }); }), pr = price(id);
     var tn = {}; ctabs().forEach(function (t) { tn[t[0]] = t[1]; });
-    var p = openDlg('<div style="display:flex;gap:14px;align-items:center;margin-bottom:8px">' + pic(id, 60, 130) + '<div style="min-width:0"><h3 style="margin:0">' + h(name(id)) + '</h3><code style="user-select:all">' + h(id) + '</code>' + (pr ? ' · ' + Math.round(pr).toLocaleString('cs-CZ') + ' RU' : '') + '</div></div>' +
-      '<h4>V obchodě (' + w.length + ')</h4>' + (w.map(function (r) { var v = val(r.v); return '<div class="oe-r ' + state(r.f, r.s, r.k) + '" data-f="' + h(r.f) + '" data-s="' + h(r.s) + '" data-k="' + h(r.k) + '"><span class="t"><a href="' + h(secHash(r.f, r.s)) + '" data-a="goto">' + h(secTitle(r.f, r.s)) + '</a>' + (v.c ? '' : '<span class="oe-tag r">neprodává</span>') + '</span><input class="oe-in" type="number" min="0" max="99" value="' + v.c + '" data-e="c" title="Počet kusů"><span class="pc"><input class="oe-in" type="number" min="0" max="100" step="5" value="' + pct(v.p) + '" data-e="p" title="Šance">%</span><button class="oe-x" data-a="rm" title="Odebrat odtud">×</button></div>'; }).join('') || '<p>Nikdo to neprodává.</p>') +
-      '<h4>Ve výrobě (' + (rc.length + ru.length) + ')</h4>' + (rc.concat(ru).slice(0, 14).map(function (r) { return '<p style="margin:0 0 4px">' + (r.id === id ? 'Vyrobí se v záložce ' : 'Surovina na ') + '<a href="#editor/vyroba/' + r.s + '" data-a="gorec" data-k="' + h(r.k) + '">' + h(r.id === id ? tn[r.s] : name(r.id)) + '</a></p>'; }).join('') || '<p>V žádném receptu není.</p>') + (rc.length + ru.length > 14 ? '<p>…a dalších ' + (rc.length + ru.length - 14) + '</p>' : '') +
-      (w.length || rc.length || ru.length ? '<h4>Vyměnit všude za jiný předmět</h4><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start">' + pickHtml('', 'Čím ho nahradit – název nebo ID', 'oe-rep') + '<button class="oe-b" data-a="repl">Vyměnit</button></div><p style="font-size:13.5px;color:var(--muted);margin-top:6px"><label><input type="checkbox" id="oe-rt1" checked> v obchodě</label> &nbsp; <label><input type="checkbox" id="oe-rt2" checked> v receptech</label></p>' : '') +
-      '<p style="font-size:13.5px;color:var(--muted)">Mění se jen obchod a výroba. Výzbroj NPC, skrýše a věci na mapě zůstanou.</p><div class="ft">' + (w.length ? '<button class="oe-b del" data-a="rmall">Odebrat od všech obchodníků</button>' : '') + '<button class="oe-b" data-a="close">Zavřít</button></div>');
+    var p = openDlg('<div style="display:flex;gap:14px;align-items:center;margin-bottom:8px">' + pic(id, 60, 130) + '<div style="min-width:0"><h3 style="margin:0">' + h(name(id)) + '</h3><code style="user-select:all">' + h(id) + '</code>' + (pr ? ' · ' + Math.round(pr).toLocaleString(RZ_LOC) + ' RU' : '') + '</div></div>' +
+      RZ_T('<h4>V obchodě (') + w.length + ')</h4>' + (w.map(function (r) { var v = val(r.v); return '<div class="oe-r ' + state(r.f, r.s, r.k) + '" data-f="' + h(r.f) + '" data-s="' + h(r.s) + '" data-k="' + h(r.k) + '"><span class="t"><a href="' + h(secHash(r.f, r.s)) + '" data-a="goto">' + h(secTitle(r.f, r.s)) + '</a>' + (v.c ? '' : RZ_T('<span class="oe-tag r">neprodává</span>')) + '</span><input class="oe-in" type="number" min="0" max="99" value="' + v.c + RZ_T('" data-e="c" title="Počet kusů"><span class="pc"><input class="oe-in" type="number" min="0" max="100" step="5" value="') + pct(v.p) + RZ_T('" data-e="p" title="Šance">%</span><button class="oe-x" data-a="rm" title="Odebrat odtud">×</button></div>'); }).join('') || RZ_T('<p>Nikdo to neprodává.</p>')) +
+      RZ_T('<h4>Ve výrobě (') + (rc.length + ru.length) + ')</h4>' + (rc.concat(ru).slice(0, 14).map(function (r) { return '<p style="margin:0 0 4px">' + (r.id === id ? RZ_T('Vyrobí se v záložce ') : RZ_T('Surovina na ')) + '<a href="#editor/vyroba/' + r.s + '" data-a="gorec" data-k="' + h(r.k) + '">' + h(r.id === id ? tn[r.s] : name(r.id)) + '</a></p>'; }).join('') || RZ_T('<p>V žádném receptu není.</p>')) + (rc.length + ru.length > 14 ? RZ_T('<p>…a dalších ') + (rc.length + ru.length - 14) + '</p>' : '') +
+      (w.length || rc.length || ru.length ? RZ_T('<h4>Vyměnit všude za jiný předmět</h4><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start">') + pickHtml('', RZ_T('Čím ho nahradit – název nebo ID'), 'oe-rep') + RZ_T('<button class="oe-b" data-a="repl">Vyměnit</button></div><p style="font-size:13.5px;color:var(--muted);margin-top:6px"><label><input type="checkbox" id="oe-rt1" checked> v obchodě</label> &nbsp; <label><input type="checkbox" id="oe-rt2" checked> v receptech</label></p>') : '') +
+      RZ_T('<p style="font-size:13.5px;color:var(--muted)">Mění se jen obchod a výroba. Výzbroj NPC, skrýše a věci na mapě zůstanou.</p><div class="ft">') + (w.length ? RZ_T('<button class="oe-b del" data-a="rmall">Odebrat od všech obchodníků</button>') : '') + RZ_T('<button class="oe-b" data-a="close">Zavřít</button></div>'));
     p.addEventListener('click', function (e) {
       var a = e.target.closest('[data-a]'); if (!a) return; var k = a.dataset.a;
       if (k === 'goto' || k === 'gorec') { e.preventDefault(); S.q = ''; S.cq = ''; var sel = k === 'goto' ? '#oe-main .oe-r[data-k="' + id + '"][data-s="' + a.closest('.oe-r').dataset.s + '"]' : '.rcard[data-k="' + a.dataset.k + '"]', to0 = a.getAttribute('href'); closeDlg(); if (location.hash === to0) render(); else location.hash = to0; setTimeout(function () { flash(sel); }, 120); }
       if (k === 'rm') { var d = a.closest('.oe-r').dataset; change(function () { drop(d.f, d.s, d.k); }); infoDlg(id); }
-      if (k === 'rmall') { change(function () { w.forEach(function (r) { drop(r.f, r.s, r.k); }); }); closeDlg(); toast(name(id) + ' už nikdo neprodává (' + pl(w.length, 'místo', 'místa', 'míst') + ').'); }
+      if (k === 'rmall') { change(function () { w.forEach(function (r) { drop(r.f, r.s, r.k); }); }); closeDlg(); toast(name(id) + RZ_T(' už nikdo neprodává (') + pl(w.length, RZ_T('místo'), RZ_T('místa'), RZ_T('míst')) + ').'); }
       if (k === 'repl') {
         var to = q1('.oe-rep input', p).dataset.id; if (!to) { q1('.oe-rep input', p).focus(); return; } if (to === id) return;
         var nt = 0, nr = 0, sk = [];
@@ -787,7 +788,7 @@
             });
           }
         });
-        closeDlg(); toast('Vyměněno: ' + pl(nt, 'místo v obchodě', 'místa v obchodě', 'míst v obchodě') + ', ' + pl(nr, 'recept', 'recepty', 'receptů') + '.' + (sk.length ? ' Vynechal jsem ' + sk.join(', ') + ' – nová věc už v receptu je.' : ''));
+        closeDlg(); toast(RZ_T('Vyměněno: ') + pl(nt, RZ_T('místo v obchodě'), RZ_T('místa v obchodě'), RZ_T('míst v obchodě')) + ', ' + pl(nr, RZ_T('recept'), RZ_T('recepty'), RZ_T('receptů')) + '.' + (sk.length ? RZ_T(' Vynechal jsem ') + sk.join(', ') + RZ_T(' – nová věc už v receptu je.') : ''));
       }
     });
     p.addEventListener('change', function (e) { var r = e.target.closest('.oe-r'); if (r && e.target.dataset.e) { S.stale = 1; editRow(r, false); } });
@@ -795,13 +796,13 @@
 
   // ---- vlastní předměty
   function idDlg() {
-    var p = openDlg('<h3>Přidat předměty z modu</h3><p>Editor pak nové věci našeptává stejně jako ostatní. Ukládá se jen ve tvém prohlížeči.</p><h4>Ze souborů modu</h4><p>Vyber složku modu (nebo jeho <code>gamedata\\configs</code>). Najdu v ní nové zbraně a předměty i s názvy z textů.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="oe-b am" data-a="scan">Vybrat složku modu</button><button class="oe-b" data-a="scanf">Vybrat soubory</button></div><p id="oe-sc" style="margin-top:8px;color:#9bd28a"></p><h4>Ručně</h4><div class="oe-g2"><label class="oe-f"><span>ID ze hry</span><input class="oe-in" id="oe-ni" placeholder="wpn_nova_zbran" spellcheck="false"></label><label class="oe-f"><span>Název</span><input class="oe-in" id="oe-nn" placeholder="Nová zbraň"></label></div><p style="margin-top:8px"><button class="oe-b" data-a="one">Přidat</button></p>' + (Object.keys(OWN).length ? '<h4>Přidané (' + Object.keys(OWN).length + ')</h4><button class="oe-b sm del" data-a="wipe">Zapomenout všechny přidané</button>' : '') + '<div class="ft"><button class="oe-b" data-a="close">Hotovo</button></div>');
-    var keep = function () { try { localStorage.setItem(KEYID, JSON.stringify(OWN)); } catch (e) { toast('Prohlížeč to nedovolil uložit natrvalo, platí to do zavření stránky.'); } IDX = null; render(true); };
+    var p = openDlg(RZ_T('<h3>Přidat předměty z modu</h3><p>Editor pak nové věci našeptává stejně jako ostatní. Ukládá se jen ve tvém prohlížeči.</p><h4>Ze souborů modu</h4><p>Vyber složku modu (nebo jeho <code>gamedata\\configs</code>). Najdu v ní nové zbraně a předměty i s názvy z textů.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="oe-b am" data-a="scan">Vybrat složku modu</button><button class="oe-b" data-a="scanf">Vybrat soubory</button></div><p id="oe-sc" style="margin-top:8px;color:#9bd28a"></p><h4>Ručně</h4><div class="oe-g2"><label class="oe-f"><span>ID ze hry</span><input class="oe-in" id="oe-ni" placeholder="wpn_nova_zbran" spellcheck="false"></label><label class="oe-f"><span>Název</span><input class="oe-in" id="oe-nn" placeholder="Nová zbraň"></label></div><p style="margin-top:8px"><button class="oe-b" data-a="one">Přidat</button></p>') + (Object.keys(OWN).length ? RZ_T('<h4>Přidané (') + Object.keys(OWN).length + RZ_T(')</h4><button class="oe-b sm del" data-a="wipe">Zapomenout všechny přidané</button>') : '') + RZ_T('<div class="ft"><button class="oe-b" data-a="close">Hotovo</button></div>'));
+    var keep = function () { try { localStorage.setItem(KEYID, JSON.stringify(OWN)); } catch (e) { toast(RZ_T('Prohlížeč to nedovolil uložit natrvalo, platí to do zavření stránky.')); } IDX = null; render(true); };
     p.addEventListener('click', function (e) {
       var a = (e.target.closest('[data-a]') || {}).dataset; if (!a) return;
-      if (a.a === 'one') { var id = q1('#oe-ni', p).value.trim().toLowerCase(); if (!/^[a-z0-9_.\-+]+$/.test(id)) { q1('#oe-ni', p).classList.add('bad'); return; } OWN[id] = [q1('#oe-nn', p).value.trim()]; keep(); q1('#oe-sc', p).textContent = 'Přidáno: ' + name(id); q1('#oe-ni', p).value = q1('#oe-nn', p).value = ''; }
+      if (a.a === 'one') { var id = q1('#oe-ni', p).value.trim().toLowerCase(); if (!/^[a-z0-9_.\-+]+$/.test(id)) { q1('#oe-ni', p).classList.add('bad'); return; } OWN[id] = [q1('#oe-nn', p).value.trim()]; keep(); q1('#oe-sc', p).textContent = RZ_T('Přidáno: ') + name(id); q1('#oe-ni', p).value = q1('#oe-nn', p).value = ''; }
       if (a.a === 'wipe') { OWN = {}; keep(); idDlg(); }
-      if (a.a === 'scan' || a.a === 'scanf') { var i = document.createElement('input'); i.type = 'file'; i.multiple = true; if (a.a === 'scan') i.webkitdirectory = true; else i.accept = '.ltx,.xml'; i.onchange = function () { scan([].slice.call(i.files)).then(function (r) { keep(); q1('#oe-sc', p).textContent = r.n ? 'Přidáno ' + pl(r.n, 'předmět', 'předměty', 'předmětů') + (r.no ? ' (' + r.no + ' bez českého názvu)' : '') + '.' : 'Nic nového jsem nenašel (' + pl(r.f, 'soubor', 'soubory', 'souborů') + ').'; }); }; i.click(); }
+      if (a.a === 'scan' || a.a === 'scanf') { var i = document.createElement('input'); i.type = 'file'; i.multiple = true; if (a.a === 'scan') i.webkitdirectory = true; else i.accept = '.ltx,.xml'; i.onchange = function () { scan([].slice.call(i.files)).then(function (r) { keep(); q1('#oe-sc', p).textContent = r.n ? RZ_T('Přidáno ') + pl(r.n, RZ_T('předmět'), RZ_T('předměty'), RZ_T('předmětů')) + (r.no ? ' (' + r.no + RZ_T(' bez českého názvu)') : '') + '.' : RZ_T('Nic nového jsem nenašel (') + pl(r.f, RZ_T('soubor'), RZ_T('soubory'), RZ_T('souborů')) + ').'; }); }; i.click(); }
     });
   }
   function scan(files) {
@@ -828,42 +829,42 @@
   // ================================================================ změny a uložení
   function describe(e) {
     var b = keyIn(S.bdoc[e.f], e.s, e.k), cr = e.f.indexOf(CD) === 0, tn = {}; ctabs().forEach(function (t) { tn[t[0]] = t[1]; });
-    var sh = function (v) { var x = val(v); return x.c ? x.c + '×, šance ' + pct(x.p).replace('.', ',') + ' %' : 'neprodává'; };
+    var sh = function (v) { var x = val(v); return x.c ? x.c + RZ_T('×, šance ') + pct(x.p).replace('.', RZ_DEC) + RZ_T(' %') : RZ_T('neprodává'); };
     if (cr) {
       var id = e.k.replace(/^!/, '').slice(2), hide = e.k[0] === '!';
       var rs = function (v) { var r = rcp(e.s, e.k, v, '', ''); return toolName(r.tool) + ', ' + bookName(r.book) + ': ' + r.parts.map(function (p) { return p[1] + '× ' + name(p[0]); }).join(', '); };
-      return { t: 'Výroba · ' + (tn[e.s] || e.s), n: name(id), id: id, d: hide ? (e.d ? 'recept z původní hry je zpátky' : 'recept z původní hry schovaný') : e.d ? 'recept odebraný' : (b ? 'recept změněný – ' : 'nový recept – ') + rs(e.v) };
+      return { t: RZ_T('Výroba · ') + (tn[e.s] || e.s), n: name(id), id: id, d: hide ? (e.d ? RZ_T('recept z původní hry je zpátky') : RZ_T('recept z původní hry schovaný')) : e.d ? RZ_T('recept odebraný') : (b ? RZ_T('recept změněný – ') : RZ_T('nový recept – ')) + rs(e.v) };
     }
-    if (e.s === 'trade_generic_sell') return { t: (ownerOf(e.f) || { name: bn(e.f) }).name + ' · povolený prodej', n: name(e.k), id: e.k, d: e.d ? 'povolení odebrané' : 'smí ji prodávat' };
-    return { t: secTitle(e.f, e.s), n: name(e.k), id: e.k, d: e.d ? 'odebráno (bylo ' + sh(b && b.v) + ')' : !b && !val(e.v).c ? 'tady se nebude prodávat' : b ? sh(b.v) + ' → ' + sh(e.v) : 'přidáno: ' + sh(e.v) };
+    if (e.s === 'trade_generic_sell') return { t: (ownerOf(e.f) || { name: bn(e.f) }).name + RZ_T(' · povolený prodej'), n: name(e.k), id: e.k, d: e.d ? RZ_T('povolení odebrané') : RZ_T('smí ji prodávat') };
+    return { t: secTitle(e.f, e.s), n: name(e.k), id: e.k, d: e.d ? RZ_T('odebráno (bylo ') + sh(b && b.v) + ')' : !b && !val(e.v).c ? RZ_T('tady se nebude prodávat') : b ? sh(b.v) + ' → ' + sh(e.v) : RZ_T('přidáno: ') + sh(e.v) };
   }
   function bar() {
     var n = S.ed.length, on = document.body.dataset.view === 'edit' && S.docs && (n || S.hist.length || S.redo.length);
     barEl.hidden = !on; if (!on) return;
-    barEl.innerHTML = '<div class="in"><span>' + (n ? '<b>' + pl(n, 'změna', 'změny', 'změn') + '</b> v ' + pl(changed().length, 'souboru', 'souborech', 'souborech') : 'Beze změn') + '</span><button class="oe-b" data-a="undo"' + (S.hist.length ? '' : ' disabled') + '>Zpět</button><button class="oe-b" data-a="redo"' + (S.redo.length ? '' : ' disabled') + '>Vpřed</button><button class="oe-b' + (n ? ' pri' : '') + '" data-a="review"' + (n ? '' : ' disabled') + '>Zkontrolovat a uložit</button></div>';
+    barEl.innerHTML = '<div class="in"><span>' + (n ? '<b>' + pl(n, RZ_T('změna'), RZ_T('změny'), RZ_T('změn')) + RZ_T('</b> v ') + pl(changed().length, RZ_T('souboru'), RZ_T('souborech'), RZ_T('souborech')) : RZ_T('Beze změn')) + '</span><button class="oe-b" data-a="undo"' + (S.hist.length ? '' : ' disabled') + RZ_T('>Zpět</button><button class="oe-b" data-a="redo"') + (S.redo.length ? '' : ' disabled') + RZ_T('>Vpřed</button><button class="oe-b') + (n ? ' pri' : '') + '" data-a="review"' + (n ? '' : ' disabled') + RZ_T('>Zkontrolovat a uložit</button></div>');
   }
   function review() {
     var by = {}, ord = [], ws = [];
     S.ed.forEach(function (e, i) {
       var d = describe(e); if (!by[d.t]) { by[d.t] = []; ord.push(d.t); } by[d.t].push([d, i, e]);
       if (e.err) ws.push(d.n + ' (' + d.t + '): ' + e.err);
-      if (!e.d && e.f.indexOf(TD) === 0 && e.s !== 'trade_generic_sell' && val(e.v).c) warns(e.f, e.s, e.k).filter(function (x) { return !/^Už je v/.test(x); }).forEach(function (x) { ws.push('<b>' + h(d.n) + '</b> (' + h(d.t) + '): ' + x); });
-      if (!e.d && e.v && e.f.indexOf(CD) === 0) { var r = rcp(e.s, e.k, e.v, '', ''); [r.id].concat(r.parts.map(function (p) { return p[0]; })).forEach(function (x) { if (!known(x)) ws.push('Recept <b>' + h(name(r.id)) + '</b>: ID ' + h(x) + ' neznám.'); }); }
+      if (!e.d && e.f.indexOf(TD) === 0 && e.s !== 'trade_generic_sell' && val(e.v).c) warns(e.f, e.s, e.k).filter(function (x) { return !/^(Už je v|Already in)/.test(x); }).forEach(function (x) { ws.push('<b>' + h(d.n) + '</b> (' + h(d.t) + '): ' + x); });
+      if (!e.d && e.v && e.f.indexOf(CD) === 0) { var r = rcp(e.s, e.k, e.v, '', ''); [r.id].concat(r.parts.map(function (p) { return p[0]; })).forEach(function (x) { if (!known(x)) ws.push(RZ_T('Recept <b>') + h(name(r.id)) + '</b>: ID ' + h(x) + RZ_T(' neznám.')); }); }
     });
     var ch = changed(), git = S.src.kind === 'git' && TOKEN;
-    var p = openDlg('<h3>Zkontrolovat a uložit</h3>' + (ws.length ? '<h4>Pozor na</h4><div class="oe-w">' + ws.slice(0, 12).map(function (x) { return '<div>' + x + '</div>'; }).join('') + (ws.length > 12 ? '<div>…a dalších ' + (ws.length - 12) + '</div>' : '') + '</div>' : '') +
-      ord.map(function (t) { return '<h4>' + h(t) + '</h4><ul class="oe-ov">' + by[t].map(function (x) { return '<li><span><b>' + h(x[0].n) + '</b> – ' + h(x[0].d) + '<small>' + h(x[0].id) + '</small></span><button class="oe-b sm" data-a="undo1" data-i="' + x[1] + '">Vrátit</button></li>'; }).join('') + '</ul>'; }).join('') +
-      '<h4>Soubory (' + ch.length + ')</h4><p style="font:12.5px/1.6 var(--mono);color:var(--muted);overflow-wrap:anywhere">' + ch.map(function (f) { return 'gamedata/' + h(f); }).join('<br>') + '</p><p id="oe-sm" style="color:#9bd28a;min-height:1.3em"></p>' +
-      '<div class="ft">' + (S.src.kind === 'dir' ? '<button class="oe-b pri" data-a="savedir">Uložit do složky ' + h(S.src.label) + '</button>' : '') + '<button class="oe-b' + (S.src.kind === 'dir' ? '' : ' pri') + '" data-a="zip">Stáhnout ZIP</button>' + (git ? '<button class="oe-b am" data-a="commit">Uložit na GitHub…</button>' : '') + '<button class="oe-b" data-a="txt">Kopírovat přehled</button><button class="oe-b del" data-a="wipeall">Zahodit vše</button><button class="oe-b" data-a="close">Zavřít</button></div>' +
-      '<p style="font-size:13.5px;color:var(--muted);margin-top:10px">ZIP má uvnitř <code>gamedata</code>. Rozbal ho přes složku modu [ReZone] Core, nebo ho v Mod Organizeru nainstaluj jako samostatný mod hned pod Core.</p>');
+    var p = openDlg(RZ_T('<h3>Zkontrolovat a uložit</h3>') + (ws.length ? RZ_T('<h4>Pozor na</h4><div class="oe-w">') + ws.slice(0, 12).map(function (x) { return '<div>' + x + '</div>'; }).join('') + (ws.length > 12 ? RZ_T('<div>…a dalších ') + (ws.length - 12) + '</div>' : '') + '</div>' : '') +
+      ord.map(function (t) { return '<h4>' + h(t) + '</h4><ul class="oe-ov">' + by[t].map(function (x) { return '<li><span><b>' + h(x[0].n) + '</b> – ' + h(x[0].d) + '<small>' + h(x[0].id) + '</small></span><button class="oe-b sm" data-a="undo1" data-i="' + x[1] + RZ_T('">Vrátit</button></li>'); }).join('') + '</ul>'; }).join('') +
+      RZ_T('<h4>Soubory (') + ch.length + ')</h4><p style="font:12.5px/1.6 var(--mono);color:var(--muted);overflow-wrap:anywhere">' + ch.map(function (f) { return 'gamedata/' + h(f); }).join('<br>') + '</p><p id="oe-sm" style="color:#9bd28a;min-height:1.3em"></p>' +
+      '<div class="ft">' + (S.src.kind === 'dir' ? RZ_T('<button class="oe-b pri" data-a="savedir">Uložit do složky ') + h(S.src.label) + '</button>' : '') + '<button class="oe-b' + (S.src.kind === 'dir' ? '' : ' pri') + RZ_T('" data-a="zip">Stáhnout ZIP</button>') + (git ? RZ_T('<button class="oe-b am" data-a="commit">Uložit na GitHub…</button>') : '') + RZ_T('<button class="oe-b" data-a="txt">Kopírovat přehled</button><button class="oe-b del" data-a="wipeall">Zahodit vše</button><button class="oe-b" data-a="close">Zavřít</button></div>') +
+      RZ_T('<p style="font-size:13.5px;color:var(--muted);margin-top:10px">ZIP má uvnitř <code>gamedata</code>. Rozbal ho přes složku modu [ReZone] Core, nebo ho v Mod Organizeru nainstaluj jako samostatný mod hned pod Core.</p>'));
     var say = function (t, bad) { var m = q1('#oe-sm', p); if (m) { m.style.color = bad ? '#ef8b78' : '#9bd28a'; m.textContent = t; } };
     p.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a;
       if (a === 'undo1') { var i = +b.dataset.i; change(function () { S.ed = S.ed.filter(function (x, j) { return j !== i; }); }); if (S.ed.length) review(); else closeDlg(); }
-      if (a === 'wipeall') { if (b.dataset.sure) { change(function () { S.ed = []; }); closeDlg(); toast('Zahozeno. Tlačítko Zpět to ještě vrátí.'); } else { b.dataset.sure = 1; b.textContent = 'Opravdu zahodit?'; } }
-      if (a === 'zip') { save(zip(ch.map(function (f) { return ['gamedata/' + f, enc(S.docs[f].text)]; })), 'ReZone_Core_obchod_a_vyroba.zip'); say('ZIP se stahuje. Změny tu zůstanou rozdělané, dokud je nezahodíš.'); }
-      if (a === 'txt') { var t = ord.map(function (k) { return k + '\n' + by[k].map(function (x) { return '- ' + x[0].n + ' (' + x[0].id + '): ' + x[0].d; }).join('\n'); }).join('\n\n'); copy(t).then(function () { say('Přehled je ve schránce.'); }, function () { say('Schránka není dostupná.', 1); }); }
-      if (a === 'savedir') { b.disabled = true; saveDir(ch).then(function () { closeDlg(); done(); toast('Uloženo do složky ' + S.src.label + ' (' + pl(ch.length, 'soubor', 'soubory', 'souborů') + ').'); }, function (e) { b.disabled = false; say('Neuloženo: ' + e.message, 1); }); }
+      if (a === 'wipeall') { if (b.dataset.sure) { change(function () { S.ed = []; }); closeDlg(); toast(RZ_T('Zahozeno. Tlačítko Zpět to ještě vrátí.')); } else { b.dataset.sure = 1; b.textContent = RZ_T('Opravdu zahodit?'); } }
+      if (a === 'zip') { save(zip(ch.map(function (f) { return ['gamedata/' + f, enc(S.docs[f].text)]; })), 'ReZone_Core_obchod_a_vyroba.zip'); say(RZ_T('ZIP se stahuje. Změny tu zůstanou rozdělané, dokud je nezahodíš.')); }
+      if (a === 'txt') { var t = ord.map(function (k) { return k + '\n' + by[k].map(function (x) { return '- ' + x[0].n + ' (' + x[0].id + '): ' + x[0].d; }).join('\n'); }).join('\n\n'); copy(t).then(function () { say(RZ_T('Přehled je ve schránce.')); }, function () { say(RZ_T('Schránka není dostupná.'), 1); }); }
+      if (a === 'savedir') { b.disabled = true; saveDir(ch).then(function () { closeDlg(); done(); toast(RZ_T('Uloženo do složky ') + S.src.label + ' (' + pl(ch.length, RZ_T('soubor'), RZ_T('soubory'), RZ_T('souborů')) + ').'); }, function (e) { b.disabled = false; say(RZ_T('Neuloženo: ') + e.message, 1); }); }
       if (a === 'commit') commitDlg(ch, ord, by);
     });
   }
@@ -872,30 +873,30 @@
     var g = S.src.gd, fh = {};
     var perm = g.requestPermission ? g.requestPermission({ mode: 'readwrite' }) : Promise.resolve('granted');
     return perm.then(function (r) {
-      if (r !== 'granted') throw new Error('prohlížeč nemá povolený zápis do složky');
+      if (r !== 'granted') throw new Error(RZ_T('prohlížeč nemá povolený zápis do složky'));
       return Promise.all(ch.map(function (f) {
         var p = f.split('/'), n = p.pop();
         return p.reduce(function (pr, x) { return pr.then(function (d) { return d.getDirectoryHandle(x); }); }, Promise.resolve(g)).then(function (d) { return d.getFileHandle(n); })
-          .then(function (x) { fh[f] = x; return x.getFile(); }).then(function (x) { return x.arrayBuffer(); }).then(function (b) { if (dec(b) !== S.base[f]) throw new Error('soubor ' + bn(f) + ' se mezitím na disku změnil. Klikni na Otevřít složku Core a načti ho znovu, rozdělané změny se zachovají'); });
+          .then(function (x) { fh[f] = x; return x.getFile(); }).then(function (x) { return x.arrayBuffer(); }).then(function (b) { if (dec(b) !== S.base[f]) throw new Error(RZ_T('soubor ') + bn(f) + RZ_T(' se mezitím na disku změnil. Klikni na Otevřít složku Core a načti ho znovu, rozdělané změny se zachovají')); });
       }));
     }).then(function () { return ch.reduce(function (pr, f) { return pr.then(function () { return fh[f].createWritable(); }).then(function (w) { return w.write(enc(S.docs[f].text)).then(function () { return w.close(); }); }); }, Promise.resolve()); });
   }
   function b64(u) { var s = ''; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
   function commitDlg(ch) {
-    var p = openDlg('<h3>Uložit na GitHub</h3><p>Do repozitáře <b>' + h(REPO) + '</b> (větev ' + h(BRANCH) + ') se zapíše ' + pl(ch.length, 'soubor', 'soubory', 'souborů') + ' ve složce <b>' + h(S.src.dir) + '</b>.</p><p style="color:#e6c98f">Hráčům se změny dostanou při příští aktualizaci přes launcher. Ve hře si je nejdřív vyzkoušej ze ZIPu.</p><label class="oe-f"><span>Popis změny</span><input class="oe-in" id="oe-cm" value="Editor: úprava obchodu a výroby"></label><p id="oe-sm" style="min-height:1.3em;margin-top:8px"></p><div class="ft"><button class="oe-b pri" data-a="go">Zapsat na GitHub</button><button class="oe-b" data-a="rev">Zpět</button></div>');
+    var p = openDlg(RZ_T('<h3>Uložit na GitHub</h3><p>Do repozitáře <b>') + h(REPO) + RZ_T('</b> (větev ') + h(BRANCH) + RZ_T(') se zapíše ') + pl(ch.length, RZ_T('soubor'), RZ_T('soubory'), RZ_T('souborů')) + RZ_T(' ve složce <b>') + h(S.src.dir) + RZ_T('</b>.</p><p style="color:#e6c98f">Hráčům se změny dostanou při příští aktualizaci přes launcher. Ve hře si je nejdřív vyzkoušej ze ZIPu.</p><label class="oe-f"><span>Popis změny</span><input class="oe-in" id="oe-cm" value="Editor: úprava obchodu a výroby"></label><p id="oe-sm" style="min-height:1.3em;margin-top:8px"></p><div class="ft"><button class="oe-b pri" data-a="go">Zapsat na GitHub</button><button class="oe-b" data-a="rev">Zpět</button></div>'));
     var say = function (t, bad) { var m = q1('#oe-sm', p); m.style.color = bad ? '#ef8b78' : '#9bd28a'; m.textContent = t; };
     p.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'rev') { review(); return; } if (b.dataset.a !== 'go') return;
-      b.disabled = true; say('Kontroluju, že soubory mezitím nikdo nezměnil…');
+      b.disabled = true; say(RZ_T('Kontroluju, že soubory mezitím nikdo nezměnil…'));
       var full = function (f) { return 'ReZone/mods/' + S.src.dir + '/gamedata/' + f; }, hd, tree0;
       api('/git/ref/heads/' + encodeURIComponent(BRANCH)).then(function (r) { hd = r.object.sha; return api('/git/commits/' + hd); }).then(function (c) {
         tree0 = c.tree.sha;
-        return Promise.all(ch.map(function (f) { return api('/contents/' + full(f).split('/').map(encodeURIComponent).join('/') + '?ref=' + hd).then(function (j) { if (atob(String(j.content || '').replace(/\s/g, '')) !== S.base[f]) throw new Error('soubor ' + bn(f) + ' mezitím někdo změnil. Dej Načíst znovu, rozdělané změny se zachovají'); }); }));
-      }).then(function () { say('Zapisuju…'); return Promise.all(ch.map(function (f) { return api('/git/blobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: b64(enc(S.docs[f].text)), encoding: 'base64' }) }).then(function (x) { return { path: full(f), mode: '100644', type: 'blob', sha: x.sha }; }); })); })
+        return Promise.all(ch.map(function (f) { return api('/contents/' + full(f).split('/').map(encodeURIComponent).join('/') + '?ref=' + hd).then(function (j) { if (atob(String(j.content || '').replace(/\s/g, '')) !== S.base[f]) throw new Error(RZ_T('soubor ') + bn(f) + RZ_T(' mezitím někdo změnil. Dej Načíst znovu, rozdělané změny se zachovají')); }); }));
+      }).then(function () { say(RZ_T('Zapisuju…')); return Promise.all(ch.map(function (f) { return api('/git/blobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: b64(enc(S.docs[f].text)), encoding: 'base64' }) }).then(function (x) { return { path: full(f), mode: '100644', type: 'blob', sha: x.sha }; }); })); })
         .then(function (t) { return api('/git/trees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base_tree: tree0, tree: t }) }); })
         .then(function (t) { return api('/git/commits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: q1('#oe-cm', p).value.trim() || 'Editor: úprava obchodu a výroby', tree: t.sha, parents: [hd] }) }); })
         .then(function (c) { return api('/git/refs/heads/' + encodeURIComponent(BRANCH), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sha: c.sha }) }).then(function () { S.src.ref = c.sha; S.src.date = new Date().toISOString(); }); })
-        .then(function () { closeDlg(); done(); toast('Uloženo na GitHub.'); }, function (e) { b.disabled = false; say('Neuloženo: ' + (e.status === 401 || e.status === 403 || e.status === 404 ? 'tvůj přístup do repozitáře to nedovoluje' : e.message) + '.', 1); });
+        .then(function () { closeDlg(); done(); toast(RZ_T('Uloženo na GitHub.')); }, function (e) { b.disabled = false; say(RZ_T('Neuloženo: ') + (e.status === 401 || e.status === 403 || e.status === 404 ? RZ_T('tvůj přístup do repozitáře to nedovoluje') : e.message) + '.', 1); });
     });
   }
   var CRC = null;
@@ -913,7 +914,7 @@
     return new Blob(out.concat(cd, [w([[0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [cl, 4], [off, 4], [0, 2]])]), { type: 'application/zip' });
   }
   function save(blob, n) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000); }
-  function copy(t) { return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject(new Error('bez schránky')); }
+  function copy(t) { return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject(new Error(RZ_T('bez schránky'))); }
   function flash(sel) { var e = document.querySelector(sel); if (!e) return; var r = e.getBoundingClientRect(); if (r.top < 190 || r.bottom > innerHeight - 90) e.scrollIntoView({ block: 'center' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
 
   // ================================================================ ovládání
@@ -934,30 +935,30 @@
     else if (a === 'info') infoDlg(d.k);
     else if (a === 'rm') change(function () { drop(d.f, d.s, d.k); });
     else if (a === 'back') { change(function () { S.ed = S.ed.filter(function (x) { return !(x.f === d.f && x.s === d.s && x.k === d.k); }); }); flash('#oe-main .oe-r[data-k="' + d.k + '"]'); }
-    else if (a === 'ban') { change(function () { put(d.f, d.s, d.k, '0, 0'); }); toast(name(d.k) + ': tenhle obchodník ho nebude prodávat.'); }
-    else if (a === 'own') { var v = val(b.dataset.v); change(function () { put(d.f, d.s, d.k, mk(v.c, v.p >= 1 ? 0.5 : 1)); }); flash('#oe-main .oe-r.new[data-k="' + d.k + '"]'); toast('Teď uprav počet a šanci, platí jen tady.'); }
+    else if (a === 'ban') { change(function () { put(d.f, d.s, d.k, '0, 0'); }); toast(name(d.k) + RZ_T(': tenhle obchodník ho nebude prodávat.')); }
+    else if (a === 'own') { var v = val(b.dataset.v); change(function () { put(d.f, d.s, d.k, mk(v.c, v.p >= 1 ? 0.5 : 1)); }); flash('#oe-main .oe-r.new[data-k="' + d.k + '"]'); toast(RZ_T('Teď uprav počet a šanci, platí jen tady.')); }
     else if (a === 'add') doAdd();
     else if (a === 'more') { S.idn += 300; render(true); }
-    else if (a === 'copy') copy(d.k).then(function () { toast('Zkopírováno: ' + d.k); }, function () { toast(d.k); });
+    else if (a === 'copy') copy(d.k).then(function () { toast(RZ_T('Zkopírováno: ') + d.k); }, function () { toast(d.k); });
     else if (a === 'idadd') idDlg();
     else if (a === 'rnew') recDlg(null);
     else if (a === 'rback') { e.preventDefault(); change(function () { S.ed = S.ed.filter(function (x) { return !(x.f === d.f && x.s === d.s && x.k === d.k); }); }); }
-    else if (a === 'runhide') { change(function () { put(d.f, d.s, d.k, null); }); toast('Recept je zpátky v dílně.'); }
+    else if (a === 'runhide') { change(function () { put(d.f, d.s, d.k, null); }); toast(RZ_T('Recept je zpátky v dílně.')); }
     else if (/^r(edit|copy|del|info)$/.test(a)) {
       var c = b.closest('.rcard').dataset, rc = recipes().filter(function (x) { return x.s === c.s && x.k === c.k; })[0]; if (!rc) return;
       if (a === 'redit') recDlg(rc); else if (a === 'rcopy') recDlg(rc, true); else if (a === 'rinfo') infoDlg(rc.id);
-      else { change(function () { delRecipe(rc); }); toast('Recept na ' + name(rc.id) + ' je odebraný.'); }
+      else { change(function () { delRecipe(rc); }); toast(RZ_T('Recept na ') + name(rc.id) + RZ_T(' je odebraný.')); }
     }
   }
   function doAdd() {
     var el = q1('#oe-add'), id = q1('.oe-pk input', el).dataset.id, t = q1('#oe-at', el).value.split('|'), c = Math.round(+q1('#oe-ac', el).value), p = +q1('#oe-ap', el).value, al = q1('#oe-al', el), lab = al.disabled ? '' : al.value;
     var say = function (x) { q1('#oe-aw', el).innerHTML = '<div style="color:#ef8b78">' + h(x) + '</div>'; };
-    if (!id) { q1('.oe-pk input', el).focus(); return say('Vyber předmět z nabídky.'); }
-    if (!(c >= 1 && c <= 99)) return say('Počet kusů musí být 1 až 99.'); if (!(p > 0 && p <= 100)) return say('Šance musí být 1 až 100 %.');
+    if (!id) { q1('.oe-pk input', el).focus(); return say(RZ_T('Vyber předmět z nabídky.')); }
+    if (!(c >= 1 && c <= 99)) return say(RZ_T('Počet kusů musí být 1 až 99.')); if (!(p > 0 && p <= 100)) return say(RZ_T('Šance musí být 1 až 100 %.'));
     var ex = keyIn(S.docs[t[0]], t[1], id);
     change(function () { allow(t[0], id); put(t[0], t[1], id, mk(c, p / 100), lab, isPreset(t[0])); });
     S.add = { c: 1, p: 50 }; S.q = ''; render(true);
-    flash('#oe-s-' + t[1] + ' .oe-r[data-k="' + id + '"]'); toast(ex ? name(id) + ' už tam byl, změnil jsem počet a šanci.' : 'Přidáno: ' + name(id));
+    flash('#oe-s-' + t[1] + ' .oe-r[data-k="' + id + '"]'); toast(ex ? name(id) + RZ_T(' už tam byl, změnil jsem počet a šanci.') : RZ_T('Přidáno: ') + name(id));
     var i2 = q1('#oe-add .oe-pk input'); if (i2 && innerWidth > 900) { i2.focus({ preventScroll: true }); popClose(); }
   }
   root.addEventListener('click', act); barEl.addEventListener('click', act); dlg.addEventListener('click', act);
@@ -966,7 +967,7 @@
     var t = e.target, r = t.closest('.oe-r');
     if (t.dataset.a === 'grp') { location.hash = '#editor/obchod/' + t.value; return; } if (t.dataset.a === 'ctab') { location.hash = '#editor/vyroba/' + t.value; return; } if (t.dataset.a === 'idc') { location.hash = '#editor/id' + (t.value ? '/' + t.value : ''); return; }
     if (t.id === 'oe-at') { S.addT = t.value; addSync(); return; } if (t.id === 'oe-al') { S.add.keepL = true; return; } if (t.id === 'oe-ac') { S.add.c = t.value; return; } if (t.id === 'oe-ap') { S.add.p = t.value; return; }
-    if (r && t.dataset.e === 't') { var to = t.value.split('|'), d = r.dataset, k = keyIn(S.docs[d.f], d.s, d.k), ex = keyIn(S.docs[to[0]], to[1], d.k); if (ex) { t.value = d.f + '|' + d.s; toast('V tom tieru už ' + name(d.k) + ' je.'); return; } change(function () { put(d.f, d.s, d.k, null); put(to[0], to[1], d.k, k.v, k.lab, isPreset(to[0])); }); toast(name(d.k) + ' přesunuto: ' + secTitle(to[0], to[1]) + '.'); return; }
+    if (r && t.dataset.e === 't') { var to = t.value.split('|'), d = r.dataset, k = keyIn(S.docs[d.f], d.s, d.k), ex = keyIn(S.docs[to[0]], to[1], d.k); if (ex) { t.value = d.f + '|' + d.s; toast(RZ_T('V tom tieru už ') + name(d.k) + RZ_T(' je.')); return; } change(function () { put(d.f, d.s, d.k, null); put(to[0], to[1], d.k, k.v, k.lab, isPreset(to[0])); }); toast(name(d.k) + RZ_T(' přesunuto: ') + secTitle(to[0], to[1]) + '.'); return; }
     if (r && t.dataset.e) editRow(r, true);
   });
   var qt = 0;
